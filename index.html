@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="theme-color" content="#000000" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>Notes</title>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #070707;
+      --border: #1e1e1e;
+      --text: #7e7e7e;
+      --text-strong: #a0a0a0;
+      --muted: #4a4a4a;
+      --accent: #6c8a72;
+      --danger: #8c4b4b;
+    }
+
+    body.dim-stealth {
+      --text: #525252;
+      --text-strong: #686868;
+      --muted: #333333;
+      --border: #141414;
+    }
+
+    body.dim-bright {
+      --text: #c2c2c2;
+      --text-strong: #e4e4e4;
+      --muted: #787878;
+      --border: #2c2c2c;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+      font-size: 16px;
+      line-height: 1.55;
+      min-height: 100vh;
+      overscroll-behavior-y: none;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(0, 0, 0, 0.96);
+      border-bottom: 1px solid var(--border);
+      padding: calc(env(safe-area-inset-top) + 6px) 10px 6px 10px;
+    }
+
+    .controls-row {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .btn {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .btn:active { background: #141414; }
+    .btn.active { border-color: var(--accent); color: var(--text-strong); }
+
+    .btn-big {
+      width: 100%;
+      padding: 18px 14px;
+      font-size: 17px;
+      border-radius: 12px;
+      text-align: center;
+      background: #080808;
+      border: 1px solid #262626;
+      color: var(--text-strong);
+      cursor: pointer;
+    }
+
+    .btn-solve { border-color: var(--accent); background: #060f08; }
+
+    .hud {
+      margin-left: auto;
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      margin-top: 8px;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+
+    .tab {
+      flex: 0 0 auto;
+      padding: 6px 12px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: #000;
+      color: var(--muted);
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .tab.ready { color: var(--text); }
+    .tab.active {
+      border-color: var(--text-strong);
+      color: var(--text-strong);
+      background: #0d0d0d;
+    }
+
+    .container {
+      padding: 12px 14px calc(env(safe-area-inset-bottom) + 90px) 14px;
+      max-width: 780px;
+      margin: 0 auto;
+    }
+
+    .panel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 8px;
+      margin-bottom: 12px;
+    }
+    .panel.hidden { display: none; }
+
+    .settings-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      background: #050505;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+
+    .field label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .field input, .field select {
+      background: #000;
+      color: var(--text-strong);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 9px 10px;
+      font-size: 14px;
+      width: 100%;
+    }
+
+    .models-list {
+      max-height: 220px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 12px;
+      background: #000;
+      display: none;
+    }
+
+    .models-list.open { display: block; }
+
+    .model-chip {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 4px;
+      border-bottom: 1px solid #141414;
+      cursor: pointer;
+    }
+
+    .model-chip:last-child { border-bottom: none; }
+    .model-chip:active { background: #121212; }
+    .model-id { color: var(--text-strong); word-break: break-all; }
+    .model-price { color: var(--muted); flex-shrink: 0; font-size: 11px; }
+
+    .photo-pills {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      color: var(--text);
+    }
+
+    .pill button {
+      background: none;
+      border: none;
+      color: var(--danger);
+      font-size: 15px;
+      cursor: pointer;
+      padding: 0 2px;
+    }
+
+    .status-line {
+      font-size: 13px;
+      color: var(--muted);
+      min-height: 20px;
+      white-space: pre-wrap;
+    }
+
+    .task-card {
+      border-bottom: 1px solid var(--border);
+      padding: 16px 0 22px 0;
+    }
+
+    .task-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .task-num {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-strong);
+    }
+
+    .task-meta {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: right;
+    }
+
+    .task-preview {
+      font-size: 13px;
+      color: var(--muted);
+      border-left: 2px solid var(--border);
+      padding-left: 10px;
+      margin-bottom: 12px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .task-body {
+      font-size: 16px;
+      color: var(--text);
+      overflow-x: auto;
+    }
+
+    .task-body strong { color: var(--text-strong); }
+    .task-body p { margin: 0 0 10px 0; }
+
+    .katex { font-size: 1.08em; color: var(--text-strong); }
+    .katex-display { margin: 10px 0; overflow-x: auto; overflow-y: hidden; }
+
+    .critique-toggle { margin-top: 10px; font-size: 12px; color: var(--muted); }
+    .critique-box {
+      margin-top: 6px;
+      padding: 8px 10px;
+      border: 1px dashed var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      display: none;
+      white-space: pre-wrap;
+    }
+    .critique-box.open { display: block; }
+    .hidden-input { display: none; }
+  </style>
+</head>
+<body>
+
+  <div class="topbar">
+    <div class="controls-row">
+      <button class="btn" id="btnToggleCam">📷</button>
+      <button class="btn" id="btnToggleSettings">⚙</button>
+      <button class="btn" id="btnGyro">Гиро: ВЫКЛ</button>
+      <button class="btn" id="btnZero" title="Запомнить положение ноги как 0">0°</button>
+      <button class="btn" id="btnAuto">Авто</button>
+      <button class="btn" id="btnDim">☀</button>
+      <span class="hud" id="hudStatus">готов</span>
+    </div>
+    <div class="tabs" id="tabsBar"></div>
+  </div>
+
+  <div class="container">
+    <!-- НАСТРОЙКИ (хранятся ТОЛЬКО в памяти этого iPhone) -->
+    <div class="panel settings-box hidden" id="settingsBox">
+      <div class="controls-row" style="margin-bottom: 8px;">
+        <button class="btn" id="btnPresetFree">Пресет: Тест (0 ₽)</button>
+        <button class="btn" id="btnPresetPro">Пресет: Боевой (Топ)</button>
+      </div>
+
+      <div class="field">
+        <label>OpenRouter API Key (sk-or-v1-... — хранится только на телефоне)</label>
+        <input id="inpApiKey" type="password" placeholder="sk-or-v1-..." autocomplete="off" />
+      </div>
+
+      <div class="field">
+        <label>API Endpoint (по умолчанию OpenRouter; можно заменить на ProxyAPI)</label>
+        <input id="inpBaseUrl" type="text" />
+      </div>
+
+      <div class="controls-row" style="margin-bottom: 10px;">
+        <button class="btn" id="btnLoadModels">🔍 Проверить ключ и модели с фото</button>
+      </div>
+      <div class="status-line" id="settingsStatus"></div>
+      <div class="models-list" id="modelsList"></div>
+
+      <div class="field">
+        <label>Этап 0: Парсер списка задач (нужна быстрая модель с фото)</label>
+        <input id="inpModelParser" type="text" />
+      </div>
+      <div class="field">
+        <label>Этап 1: Решала (основная мощная модель с фото)</label>
+        <input id="inpModelSolver" type="text" />
+      </div>
+      <div class="field">
+        <label>Этап 2: Злой проверяющий (лучше ДРУГАЯ семья моделей)</label>
+        <input id="inpModelReviewer" type="text" />
+      </div>
+      <div class="field">
+        <label>Этап 3: Финализатор под бланк</label>
+        <input id="inpModelFinalizer" type="text" />
+      </div>
+
+      <div class="field">
+        <label>Глубина рассуждений (Reasoning Effort для Этапов 1–3)</label>
+        <select id="inpReasoning">
+          <option value="off">Выкл (для бесплатных/обычных моделей)</option>
+          <option value="medium">medium (баланс скорости и ума)</option>
+          <option value="high">high (максимум для олимпиад)</option>
+          <option value="xhigh">xhigh (экстремально долго, только топ OpenAI)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Параллельность (сколько задач решать одновременно)</label>
+        <select id="inpConcurrency">
+          <option value="1">1 (бесплатный тест без лимита 429)</option>
+          <option value="2">2 (тест побыстрее)</option>
+          <option value="3">3 (средний баланс)</option>
+          <option value="6">6 (все 6 сразу — для платного баланса)</option>
+        </select>
+      </div>
+
+      <div class="controls-row">
+        <button class="btn active" id="btnSaveSettings">Сохранить настройки</button>
+      </div>
+    </div>
+
+    <!-- БЛОК СЪЁМКИ -->
+    <div class="panel" id="captureBox">
+      <button class="btn-big" id="btnTakePhoto">📷 Сфотографировать лист</button>
+      <button class="btn" id="btnPickFile" style="padding: 11px;">🖼 Выбрать из галереи / добавить 2-е фото</button>
+
+      <input class="hidden-input" id="camInput" type="file" accept="image/*" capture="environment" />
+      <input class="hidden-input" id="fileInput" type="file" accept="image/*" multiple />
+
+      <div class="photo-pills" id="photoPills"></div>
+
+      <button class="btn-big btn-solve" id="btnSolve" style="display:none;">▶ Решить все задачи</button>
+      <div class="status-line" id="captureHint">Открой ⚙ один раз, вставь ключ OpenRouter и проверь модели. Вспышку в камере iPhone отключи заранее.</div>
+    </div>
+
+    <div class="status-line" id="globalStatus"></div>
+    <div id="resultsContainer"></div>
+  </div>
+
+  <script>
+    // ================= НАСТРОЙКИ =================
+    const STORAGE_KEY = "olymp_openrouter_cfg_v2";
+    const DEFAULT_CFG = {
+      apiKey: "",
+      baseUrl: "https://openrouter.ai/api/v1/chat/completions",
+      modelParser: "openrouter/free",
+      modelSolver: "openrouter/free",
+      modelReviewer: "openrouter/free",
+      modelFinalizer: "openrouter/free",
+      reasoning: "off",
+      concurrency: 1,
+    };
+
+    function loadConfig() {
+      try {
+        return { ...DEFAULT_CFG, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") };
+      } catch (_) {
+        return { ...DEFAULT_CFG };
+      }
+    }
+
+    let cfg = loadConfig();
+
+    const settingsBox = document.getElementById("settingsBox");
+    const inpApiKey = document.getElementById("inpApiKey");
+    const inpBaseUrl = document.getElementById("inpBaseUrl");
+    const inpModelParser = document.getElementById("inpModelParser");
+    const inpModelSolver = document.getElementById("inpModelSolver");
+    const inpModelReviewer = document.getElementById("inpModelReviewer");
+    const inpModelFinalizer = document.getElementById("inpModelFinalizer");
+    const inpReasoning = document.getElementById("inpReasoning");
+    const inpConcurrency = document.getElementById("inpConcurrency");
+    const settingsStatus = document.getElementById("settingsStatus");
+    const modelsList = document.getElementById("modelsList");
+
+    function fillSettingsUI() {
+      inpApiKey.value = cfg.apiKey;
+      inpBaseUrl.value = cfg.baseUrl;
+      inpModelParser.value = cfg.modelParser;
+      inpModelSolver.value = cfg.modelSolver;
+      inpModelReviewer.value = cfg.modelReviewer;
+      inpModelFinalizer.value = cfg.modelFinalizer;
+      inpReasoning.value = cfg.reasoning;
+      inpConcurrency.value = String(cfg.concurrency);
+    }
+    fillSettingsUI();
+
+    if (!cfg.apiKey) settingsBox.classList.remove("hidden");
+
+    document.getElementById("btnToggleSettings").onclick = () => {
+      settingsBox.classList.toggle("hidden");
+    };
+
+    document.getElementById("btnPresetFree").onclick = () => {
+      inpModelParser.value = "openrouter/free";
+      inpModelSolver.value = "openrouter/free";
+      inpModelReviewer.value = "openrouter/free";
+      inpModelFinalizer.value = "openrouter/free";
+      inpReasoning.value = "off";
+      inpConcurrency.value = "1";
+      settingsStatus.textContent = "Выбран тестовый пресет (0 ₽). Нажми «Проверить ключ и модели с фото», чтобы при желании выбрать конкретную :free модель с vision.";
+    };
+
+    document.getElementById("btnPresetPro").onclick = () => {
+      inpReasoning.value = "high";
+      inpConcurrency.value = "6";
+      settingsStatus.textContent = "Боевой режим: reasoning=high, 6 потоков сразу! Нажми «Проверить ключ и модели с фото», чтобы скопировать точные ID флагманов (GPT / Gemini / Claude) в 4 поля выше.";
+    };
+
+    document.getElementById("btnSaveSettings").onclick = () => {
+      cfg = {
+        apiKey: inpApiKey.value.trim(),
+        baseUrl: inpBaseUrl.value.trim() || DEFAULT_CFG.baseUrl,
+        modelParser: inpModelParser.value.trim() || DEFAULT_CFG.modelParser,
+        modelSolver: inpModelSolver.value.trim() || DEFAULT_CFG.modelSolver,
+        modelReviewer: inpModelReviewer.value.trim() || DEFAULT_CFG.modelReviewer,
+        modelFinalizer: inpModelFinalizer.value.trim() || DEFAULT_CFG.modelFinalizer,
+        reasoning: inpReasoning.value || "off",
+        concurrency: Number(inpConcurrency.value) || 1,
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+      settingsStatus.textContent = "Сохранено в памяти телефона.";
+      setTimeout(() => settingsBox.classList.add("hidden"), 700);
+    };
+
+    // Проверка ключа OpenRouter + список живых Vision-моделей с ценами
+    document.getElementById("btnLoadModels").onclick = async () => {
+      const key = inpApiKey.value.trim();
+      if (!key) {
+        settingsStatus.textContent = "Сначала вставь API Key.";
+        return;
+      }
+      settingsStatus.textContent = "Проверяю ключ и загружаю каталог Vision-моделей OpenRouter...";
+      modelsList.innerHTML = "";
+      modelsList.classList.remove("open");
+
+      try {
+        const [keyRes, modRes] = await Promise.all([
+          fetch("https://openrouter.ai/api/v1/key", {
+            headers: { Authorization: `Bearer ${key}` },
+          }),
+          fetch("https://openrouter.ai/api/v1/models"),
+        ]);
+
+        let keyInfo = "";
+        if (keyRes.ok) {
+          const kd = await keyRes.json();
+          const d = kd.data || {};
+          const tier = d.is_free_tier ? "Бесплатный (Free Tier)" : "Платный баланс активен";
+          const usage = typeof d.usage === "number" ? `$${d.usage.toFixed(3)}` : "—";
+          const rem = typeof d.limit_remaining === "number" ? ` | Остаток лимита: $${d.limit_remaining.toFixed(2)}` : "";
+          keyInfo = `Ключ OK! Статус: ${tier} | Потрачено: ${usage}${rem}`;
+        } else {
+          throw new Error(`Ключ не принят (HTTP ${keyRes.status}). Проверь ключ и VPN.`);
+        }
+
+        const md = await modRes.json();
+        const all = (md.data || []).filter((m) => {
+          const mods = m.architecture?.input_modalities || [];
+          return mods.includes("image");
+        });
+
+        const freeModels = all.filter((m) => m.id.endsWith(":free"));
+        const topModels = all
+          .filter((m) => !m.id.endsWith(":free") && /^(openai|google|anthropic)\//.test(m.id))
+          .slice(0, 25);
+
+        settingsStatus.textContent =
+          `${keyInfo}\nНайдено Vision-моделей: ${freeModels.length} бесплатных, ${topModels.length} топовых. Нажми на любую ниже — скопируется ID (или подставится во все поля, если :free).`;
+
+        const addSection = (title, list, isFree) => {
+          const h = document.createElement("div");
+          h.style.cssText = "color: var(--accent); font-weight: 700; margin: 6px 0 4px 0;";
+          h.textContent = title;
+          modelsList.appendChild(h);
+
+          list.forEach((m) => {
+            const pIn = Number(m.pricing?.prompt || 0) * 1e6;
+            const pOut = Number(m.pricing?.completion || 0) * 1e6;
+            const priceTxt = isFree ? "FREE" : `$${pIn.toFixed(2)} / $${pOut.toFixed(2)}`;
+
+            const row = document.createElement("div");
+            row.className = "model-chip";
+            row.innerHTML = `<span class="model-id">${escapeHtml(m.id)}</span><span class="model-price">${priceTxt}</span>`;
+            row.onclick = async () => {
+              try { await navigator.clipboard.writeText(m.id); } catch (_) {}
+              if (isFree) {
+                inpModelParser.value = m.id;
+                inpModelSolver.value = m.id;
+                inpModelReviewer.value = m.id;
+                inpModelFinalizer.value = m.id;
+                settingsStatus.textContent = `Подставлено во все 4 этапа: ${m.id}. Нажми «Сохранить настройки».`;
+              } else {
+                settingsStatus.textContent = `Скопировано в буфер: ${m.id} (вставь в нужный этап выше).`;
+              }
+            };
+            modelsList.appendChild(row);
+          });
+        };
+
+        if (freeModels.length > 0) addSection("БЕСПЛАТНЫЕ С ФОТО (нажми — вставит во все 4 этапа):", freeModels, true);
+        if (topModels.length > 0) addSection("ПЛАТНЫЕ ТОП С ФОТО ($вход / $выход за 1M токенов):", topModels, false);
+        modelsList.classList.add("open");
+      } catch (e) {
+        settingsStatus.textContent = "Ошибка: " + e.message;
+      }
+    };
+
+    // ================= СОСТОЯНИЕ =================
+    let selectedFiles = [];
+    let tasksMap = new Map();
+    let taskOrder = [];
+    let activeFilter = "all";
+
+    const dimModes = ["", "dim-stealth", "dim-bright"];
+    const dimLabels = ["☀ Сред", "☀ Стелс", "☀ Ярко"];
+    let dimIdx = 0;
+
+    let wakeLock = null;
+    let gyroEnabled = false;
+    let gyroZero = null;
+    let gyroArmed = true;
+    const GYRO_TRIGGER_DEG = 12;
+    const GYRO_RESET_DEG = 5;
+    let autoScrollTimer = null;
+
+    const camInput = document.getElementById("camInput");
+    const fileInput = document.getElementById("fileInput");
+    const photoPills = document.getElementById("photoPills");
+    const btnSolve = document.getElementById("btnSolve");
+    const captureBox = document.getElementById("captureBox");
+    const globalStatus = document.getElementById("globalStatus");
+    const resultsContainer = document.getElementById("resultsContainer");
+    const tabsBar = document.getElementById("tabsBar");
+    const hudStatus = document.getElementById("hudStatus");
+
+    // ================= WAKE LOCK =================
+    async function enableWakeLock() {
+      if (!("wakeLock" in navigator)) return;
+      try { wakeLock = await navigator.wakeLock.request("screen"); } catch (_) {}
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && wakeLock !== null) enableWakeLock();
+    });
+
+    // ================= СЖАТИЕ ФОТО НА IPHONE =================
+    function compressImageToDataUrl(file, maxSide = 2048, quality = 0.86) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          let { width, height } = img;
+          const scale = Math.min(1, maxSide / Math.max(width, height));
+          width = Math.round(width * scale);
+          height = Math.round(height * scale);
+
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL("image/jpeg", quality));
+        };
+        img.onerror = (err) => { URL.revokeObjectURL(url); reject(err); };
+        img.src = url;
+      });
+    }
+
+    // ================= ЗАПРОСЫ К OPENROUTER =================
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    async function askVisionModel(model, systemPrompt, userText, imageDataUrls, useReasoning, onStatus) {
+      const userContent = [{ type: "text", text: userText }];
+      for (const dataUrl of imageDataUrls) {
+        userContent.push({ type: "image_url", image_url: { url: dataUrl } });
+      }
+
+      const payload = {
+        model,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userContent },
+        ],
+      };
+
+      // Единый параметр OpenRouter: работает и для GPT, и для Gemini 4, и для Claude
+      if (useReasoning && cfg.reasoning && cfg.reasoning !== "off") {
+        payload.reasoning = { effort: cfg.reasoning, exclude: true };
+      }
+
+      const headers = {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${cfg.apiKey}`,
+      };
+      if (cfg.baseUrl.includes("openrouter.ai")) {
+        headers["HTTP-Referer"] = window.location.origin;
+        headers["X-Title"] = "Notes";
+      }
+
+      for (let attempt = 1; attempt <= 5; attempt++) {
+        const res = await fetch(cfg.baseUrl, {
+          method: "POST",
+          headers,
+          body: JSON.stringify(payload),
+        });
+
+        if (res.status === 429 || res.status === 503 || res.status === 502) {
+          const waitSec = 8 * attempt;
+          if (onStatus) onStatus(`Лимит/перегрузка (${res.status}), жду ${waitSec}с...`);
+          await sleep(waitSec * 1000);
+          continue;
+        }
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const rawMsg = data.error?.message || `HTTP ${res.status}`;
+          if (res.status === 404 && rawMsg.toLowerCase().includes("data policy")) {
+            throw new Error("Открой openrouter.ai -> Settings -> Privacy и включи разрешение для бесплатных моделей!");
+          }
+          throw new Error(rawMsg);
+        }
+
+        const content = data.choices?.[0]?.message?.content;
+        let text = "";
+        if (typeof content === "string") {
+          text = content.trim();
+        } else if (Array.isArray(content)) {
+          text = content.map((p) => p.text || "").join("").trim();
+        }
+
+        if (!text) throw new Error("Пустой ответ от модели.");
+        return text;
+      }
+
+      throw new Error("Превышен лимит запросов (429). Подожди минуту или уменьши параллельность.");
+    }
+
+    function parseJsonSafe(raw) {
+      let cleaned = raw.replace(/```json\s*|\s*```/gi, "").trim();
+      const match = cleaned.match(/\[[\s\S]*\]/);
+      if (match) cleaned = match[0];
+      return JSON.parse(cleaned);
+    }
+
+    // ================= 3-ЭТАПНЫЙ КОНВЕЙЕР =================
+    async function solveSingleTask(task, imageDataUrls) {
+      const num = String(task.number);
+      const preview = task.preview || "";
+      const start = Date.now();
+
+      const setStage = (txt) => {
+        const item = tasksMap.get(num);
+        if (item) {
+          item.stage = txt;
+          updateCardMeta(num);
+        }
+      };
+
+      try {
+        // Этап 1: Решала
+        setStage("1/3 Решаю...");
+        const solverSys =
+          "Ты призёр всероссийской олимпиады. Решай максимально строго, доказывай каждый переход, проверяй ОДЗ, крайние случаи и достижимость оценок.";
+        const solverUser =
+          `Реши ТОЛЬКО задачу №${num} с прикреплённых фото (начало условия: «${preview}»).\n` +
+          "Ориентируйся строго на оригинальные фото (степени, знаки, чертежи). Распиши полное подробное решение.";
+        const draft = await askVisionModel(cfg.modelSolver, solverSys, solverUser, imageDataUrls, true, setStage);
+
+        // Этап 2: Злой проверяющий (новый чистый контекст + другая модель)
+        setStage("2/3 Злой проверяющий...");
+        const revSys =
+          "Ты предельно придирчивый член жюри олимпиады. Твоя цель — снять баллы за любую ошибку, описку в арифметике, неверно прочитанное условие с фото, недоказанный факт, пропущенный крайний случай или необоснованный переход.";
+        const revUser =
+          `Сверь с оригинальным фото условие задачи №${num} и проверь предложенное решение.\n\n` +
+          `--- РЕШЕНИЕ УЧАСТНИКА ---\n${draft}\n\n` +
+          "Выдай жёсткий список всех ошибок, пробелов и придирок. Если решение абсолютно безупречно, напиши: «Ошибок нет».";
+        const critique = await askVisionModel(cfg.modelReviewer, revSys, revUser, imageDataUrls, true, setStage);
+
+        // Этап 3: Финализатор под бланк
+        setStage("3/3 Чистовик...");
+        const finSys =
+          "Ты редактор чистовых олимпиадных решений. Пиши компактно, строго и понятно — так, чтобы решение можно было быстро переписать на бланк и получить полный балл. Все формулы оформляй в LaTeX ($...$ для строчных и $$...$$ для выносных).";
+        const finUser =
+          `Задача №${num} с фото.\n\n` +
+          `--- ЧЕРНОВИК ---\n${draft}\n\n` +
+          `--- ЗАМЕЧАНИЯ ПРОВЕРЯЮЩЕГО ---\n${critique}\n\n` +
+          "Исправь все реальные ошибки из критики (перепроверив условие по фото) и выдай ИТОГОВОЕ ИДЕАЛЬНОЕ РЕШЕНИЕ без воды и мета-комментариев. В самом конце выдели чёткую строку: **Ответ:** ...";
+        const finalSol = await askVisionModel(cfg.modelFinalizer, finSys, finUser, imageDataUrls, true, setStage);
+
+        const elapsed = ((Date.now() - start) / 1000).toFixed(1);
+        tasksMap.set(num, {
+          number: num,
+          preview,
+          status: "ok",
+          stage: `✓ ${elapsed}с`,
+          final_solution: finalSol,
+          debug_critique: critique,
+        });
+        renderTabs();
+        updateCardContent(num);
+      } catch (err) {
+        tasksMap.set(num, {
+          number: num,
+          preview,
+          status: "error",
+          stage: "Ошибка",
+          final_solution: `Не удалось решить №${num}: ${err.message}`,
+          debug_critique: "",
+        });
+        renderTabs();
+        updateCardContent(num);
+      }
+    }
+
+    async function runWithConcurrency(items, limit, workerFn) {
+      let idx = 0;
+      const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+        while (idx < items.length) {
+          const current = items[idx++];
+          await workerFn(current);
+        }
+      });
+      await Promise.all(runners);
+    }
+
+    // ================= ФОТО И ЗАПУСК =================
+    document.getElementById("btnTakePhoto").onclick = () => { enableWakeLock(); camInput.click(); };
+    document.getElementById("btnPickFile").onclick = () => { enableWakeLock(); fileInput.click(); };
+    document.getElementById("btnToggleCam").onclick = () => captureBox.classList.toggle("hidden");
+
+    function addFiles(list) {
+      for (const f of list) selectedFiles.push(f);
+      renderPhotoPills();
+    }
+    camInput.onchange = (e) => { addFiles(e.target.files); camInput.value = ""; };
+    fileInput.onchange = (e) => { addFiles(e.target.files); fileInput.value = ""; };
+
+    function renderPhotoPills() {
+      photoPills.innerHTML = "";
+      selectedFiles.forEach((_, idx) => {
+        const pill = document.createElement("div");
+        pill.className = "pill";
+        pill.innerHTML = `<span>Фото ${idx + 1}</span>`;
+        const del = document.createElement("button");
+        del.textContent = "×";
+        del.onclick = () => { selectedFiles.splice(idx, 1); renderPhotoPills(); };
+        pill.appendChild(del);
+        photoPills.appendChild(pill);
+      });
+      btnSolve.style.display = selectedFiles.length > 0 ? "block" : "none";
+    }
+
+    btnSolve.onclick = async () => {
+      if (!cfg.apiKey) {
+        settingsBox.classList.remove("hidden");
+        settingsStatus.textContent = "Сначала вставь API Key из OpenRouter и нажми Сохранить.";
+        return;
+      }
+      if (selectedFiles.length === 0) return;
+
+      enableWakeLock();
+      tasksMap.clear();
+      taskOrder = [];
+      activeFilter = "all";
+      resultsContainer.innerHTML = "";
+      tabsBar.innerHTML = "";
+      captureBox.classList.add("hidden");
+      settingsBox.classList.add("hidden");
+
+      const totalStart = Date.now();
+
+      try {
+        globalStatus.textContent = "Сжимаю фото...";
+        const imageDataUrls = await Promise.all(selectedFiles.map((f) => compressImageToDataUrl(f)));
+
+        globalStatus.textContent = "Этап 0: распознаю номера задач...";
+        const pSys = "Ты OCR-парсер олимпиадных вариантов. Верни ТОЛЬКО валидный JSON-массив без лишнего текста.";
+        const pUser =
+          "Посмотри на прикреплённые фото листа с олимпиадными заданиями. Определи номера всех задач.\n" +
+          'Верни строго JSON-массив: [{"number": "1", "preview": "Первые 1-2 короткие строки условия с точными числами для сверки"}]\n' +
+          "Никаких пояснений до или после JSON.";
+
+        // На Этапе 0 reasoning отключаем (false) для максимальной скорости
+        const rawList = await askVisionModel(cfg.modelParser, pSys, pUser, imageDataUrls, false, (s) => {
+          globalStatus.textContent = "Этап 0: " + s;
+        });
+
+        const parsedTasks = parseJsonSafe(rawList);
+        if (!Array.isArray(parsedTasks) || parsedTasks.length === 0) {
+          throw new Error("Не удалось распознать список задач на фото.");
+        }
+
+        parsedTasks.forEach((t) => {
+          const num = String(t.number);
+          taskOrder.push(num);
+          tasksMap.set(num, {
+            number: num,
+            preview: t.preview || "",
+            stage: "В очереди...",
+            status: "pending",
+            final_solution: "",
+            debug_critique: "",
+          });
+        });
+
+        globalStatus.textContent = `Найдено задач: ${parsedTasks.length}. Решаю по ${cfg.concurrency} параллельно...`;
+        renderTabs();
+        renderAllCards();
+
+        await runWithConcurrency(parsedTasks, cfg.concurrency, (t) => solveSingleTask(t, imageDataUrls));
+
+        const totalSec = ((Date.now() - totalStart) / 1000).toFixed(1);
+        globalStatus.textContent = `Готово! Все задачи обработаны за ${totalSec} сек.`;
+      } catch (err) {
+        globalStatus.textContent = "Ошибка: " + err.message;
+        captureBox.classList.remove("hidden");
+      }
+    };
+
+    // ================= РЕНДЕР =================
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function formatMathMarkdown(raw) {
+      let text = escapeHtml(raw);
+      const mathBlocks = [];
+      const stash = (m) => { mathBlocks.push(m); return `@@MATH${mathBlocks.length - 1}@@`; };
+
+      text = text.replace(/\$\$[\s\S]+?\$\$/g, stash);
+      text = text.replace(/\\\[[\s\S]+?\\\]/g, stash);
+      text = text.replace(/\$[^\$\n]+?\$/g, stash);
+      text = text.replace(/\\\([\s\S]+?\\\)/g, stash);
+
+      text = text.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+      text = text.replace(/\n{2,}/g, "</p><p>");
+      text = text.replace(/\n/g, "<br>");
+      text = text.replace(/@@MATH(\d+)@@/g, (_, i) => mathBlocks[Number(i)]);
+      return `<p>${text}</p>`;
+    }
+
+    function renderKaTeX(el) {
+      if (typeof renderMathInElement === "function") {
+        renderMathInElement(el, {
+          delimiters: [
+            { left: "$$", right: "$$", display: true },
+            { left: "$", right: "$", display: false },
+            { left: "\\[", right: "\\]", display: true },
+            { left: "\\(", right: "\\)", display: false },
+          ],
+          throwOnError: false,
+        });
+      }
+    }
+
+    function renderTabs() {
+      tabsBar.innerHTML = "";
+      if (taskOrder.length === 0) return;
+
+      const allBtn = document.createElement("button");
+      allBtn.className = `tab ready ${activeFilter === "all" ? "active" : ""}`;
+      allBtn.textContent = "Все";
+      allBtn.onclick = () => setFilter("all");
+      tabsBar.appendChild(allBtn);
+
+      taskOrder.forEach((num) => {
+        const item = tasksMap.get(num);
+        const btn = document.createElement("button");
+        const isReady = item.status === "ok";
+        btn.className = `tab ${isReady ? "ready" : ""} ${activeFilter === num ? "active" : ""}`;
+        btn.textContent = isReady ? `№${num}` : `№${num}…`;
+        btn.onclick = () => setFilter(num);
+        tabsBar.appendChild(btn);
+      });
+    }
+
+    function setFilter(val) {
+      activeFilter = val;
+      renderTabs();
+      document.querySelectorAll(".task-card").forEach((card) => {
+        card.style.display = (val === "all" || card.dataset.num === val) ? "block" : "none";
+      });
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+
+    function renderAllCards() {
+      resultsContainer.innerHTML = "";
+      taskOrder.forEach((num) => {
+        const item = tasksMap.get(num);
+        const card = document.createElement("div");
+        card.className = "task-card";
+        card.id = `card-${num}`;
+        card.dataset.num = num;
+        card.innerHTML = `
+          <div class="task-header">
+            <span class="task-num">Задача №${escapeHtml(num)}</span>
+            <span class="task-meta" id="meta-${num}">${escapeHtml(item.stage)}</span>
+          </div>
+          <div class="task-preview">${escapeHtml(item.preview)}</div>
+          <div class="task-body" id="body-${num}" style="color: var(--muted);">Ожидаю решение...</div>
+          <div class="critique-toggle" id="crit-wrap-${num}" style="display:none;">
+            <button class="btn" style="padding:3px 7px; font-size:11px;" onclick="document.getElementById('crit-${num}').classList.toggle('open')">Замечания проверяющего</button>
+            <div class="critique-box" id="crit-${num}"></div>
+          </div>
+        `;
+        resultsContainer.appendChild(card);
+      });
+    }
+
+    function updateCardMeta(num) {
+      const item = tasksMap.get(num);
+      const meta = document.getElementById(`meta-${num}`);
+      if (meta && item) meta.textContent = item.stage;
+    }
+
+    function updateCardContent(num) {
+      const item = tasksMap.get(num);
+      if (!item) return;
+      updateCardMeta(num);
+      const body = document.getElementById(`body-${num}`);
+      if (body) {
+        body.style.color = "";
+        body.innerHTML = formatMathMarkdown(item.final_solution);
+        renderKaTeX(body);
+      }
+      if (item.debug_critique) {
+        document.getElementById(`crit-wrap-${num}`).style.display = "block";
+        document.getElementById(`crit-${num}`).textContent = item.debug_critique;
+      }
+    }
+
+    // ================= СКРОЛЛ: ГИРОСКОП, КЛИКЕР, АВТО =================
+    function scrollStep(dir) {
+      window.scrollBy({ top: dir * Math.round(window.innerHeight * 0.45), behavior: "smooth" });
+    }
+
+    const btnGyro = document.getElementById("btnGyro");
+    function handleOrientation(e) {
+      if (!gyroEnabled || e.gamma === null) return;
+      if (gyroZero === null) gyroZero = e.gamma;
+      const delta = e.gamma - gyroZero;
+      const sign = delta >= 0 ? "+" : "";
+
+      if (gyroArmed) {
+        if (delta >= GYRO_TRIGGER_DEG) {
+          scrollStep(1);
+          gyroArmed = false;
+          hudStatus.textContent = `▼ ${sign}${Math.round(delta)}°`;
+          return;
+        } else if (delta <= -GYRO_TRIGGER_DEG) {
+          scrollStep(-1);
+          gyroArmed = false;
+          hudStatus.textContent = `▲ ${sign}${Math.round(delta)}°`;
+          return;
+        }
+      } else if (Math.abs(delta) <= GYRO_RESET_DEG) {
+        gyroArmed = true;
+      }
+      hudStatus.textContent = `G:${sign}${Math.round(delta)}°`;
+    }
+
+    btnGyro.onclick = async () => {
+      enableWakeLock();
+      if (gyroEnabled) {
+        gyroEnabled = false;
+        window.removeEventListener("deviceorientation", handleOrientation);
+        btnGyro.classList.remove("active");
+        btnGyro.textContent = "Гиро: ВЫКЛ";
+        hudStatus.textContent = "выкл";
+        return;
+      }
+      try {
+        if (typeof DeviceOrientationEvent.requestPermission === "function") {
+          const perm = await DeviceOrientationEvent.requestPermission();
+          if (perm !== "granted") { hudStatus.textContent = "отказ"; return; }
+        }
+        gyroEnabled = true;
+        gyroZero = null;
+        gyroArmed = true;
+        window.addEventListener("deviceorientation", handleOrientation);
+        btnGyro.classList.add("active");
+        btnGyro.textContent = "Гиро: ВКЛ";
+        hudStatus.textContent = "0°";
+      } catch (err) {
+        hudStatus.textContent = "нужен HTTPS";
+      }
+    };
+
+    document.getElementById("btnZero").onclick = () => {
+      gyroZero = null;
+      gyroArmed = true;
+      hudStatus.textContent = "0° сброшен";
+    };
+
+    const btnAuto = document.getElementById("btnAuto");
+    btnAuto.onclick = () => {
+      enableWakeLock();
+      if (autoScrollTimer) {
+        clearInterval(autoScrollTimer);
+        autoScrollTimer = null;
+        btnAuto.classList.remove("active");
+        btnAuto.textContent = "Авто";
+      } else {
+        autoScrollTimer = setInterval(() => window.scrollBy(0, 1), 65);
+        btnAuto.classList.add("active");
+        btnAuto.textContent = "Авто: ВКЛ";
+      }
+    };
+
+    window.addEventListener("keydown", (e) => {
+      if (["ArrowDown", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); scrollStep(1); }
+      else if (["ArrowUp", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); scrollStep(-1); }
+      else if (e.key >= "1" && e.key <= "9" && tasksMap.has(e.key)) setFilter(e.key);
+      else if (e.key === "0") setFilter("all");
+    });
+
+    const btnDim = document.getElementById("btnDim");
+    btnDim.textContent = dimLabels[0];
+    btnDim.onclick = () => {
+      if (dimModes[dimIdx]) document.body.classList.remove(dimModes[dimIdx]);
+      dimIdx = (dimIdx + 1) % dimModes.length;
+      if (dimModes[dimIdx]) document.body.classList.add(dimModes[dimIdx]);
+      btnDim.textContent = dimLabels[dimIdx];
+    };
+  </script>
+</body>
+</html>
