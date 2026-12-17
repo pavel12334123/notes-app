@@ -377,6 +377,18 @@
     .task-body strong { color: var(--text-strong); }
     .task-body p { margin: 0 0 10px 0; }
     .task-body.is-error { color: var(--danger); }
+    .stage-warn {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border: 1px solid #4d3b1f;
+      border-radius: 8px;
+      background: #120d05;
+      color: var(--warn);
+      font-size: 12px;
+      white-space: pre-wrap;
+      display: none;
+    }
+    .stage-warn.visible { display: block; }
 
     .katex { font-size: 1.08em; color: var(--text-strong); }
     .katex-display { margin: 10px 0; overflow-x: auto; overflow-y: hidden; }
@@ -463,7 +475,7 @@
     </div>
     <div class="profile-strip" id="profileStrip">
       <span>Профиль: <strong id="lblActiveProfile">Звезда → Машиностроение</strong></span>
-      <span id="lblActiveSvg">📐 SVG: ВКЛ</span>
+      <span id="lblActiveSvg">1 этап · Flash</span>
     </div>
     <div class="tabs" id="tabsBar"></div>
   </div>
@@ -489,7 +501,7 @@
 
       <label class="toggle-row">
         <input type="checkbox" id="chkEnableSvg" />
-        <span>4-й этап: рисовать SVG-чертёж (если в задаче нужен рисунок / схема)</span>
+        <span>Авто-SVG после каждой задачи (лучше оставить ВЫКЛ и жать «📐 Чертёж» вручную только где нужен рисунок)</span>
       </label>
 
       <div class="controls-row">
@@ -531,10 +543,19 @@
       </div>
 
       <div class="controls-row" style="margin-bottom: 6px;">
-        <button class="btn" id="btnPresetProxyTest">Proxy: Тест (~3 ₽)</button>
-        <button class="btn" id="btnPresetProxyOpt">Proxy: Оптимальный</button>
-        <button class="btn" id="btnPresetProxyMax">Proxy: Максимум</button>
+        <button class="btn active" id="btnPresetProxyTest">Тест (~2 ₽/зад.)</button>
+        <button class="btn" id="btnPresetProxyOpt">Боевой Эконом (2 эт.)</button>
+        <button class="btn" id="btnPresetProxyMax">Олимпиада Макс (3 эт.)</button>
         <button class="btn" id="btnPresetOrFree">OR: Бесплатный</button>
+      </div>
+
+      <div class="field">
+        <label>Режим конвейера (число запросов на 1 задачу)</label>
+        <select id="inpPipelineMode">
+          <option value="fast">1 этап: сразу чистовик (минимум расхода, ~2–5 ₽)</option>
+          <option value="balanced">2 этапа: Решала → Проверка + Чистовик в 1 запросе (экономия ~40%)</option>
+          <option value="full">3 этапа: Решала → Злой проверяющий → Чистовик (баланс от 500 ₽)</option>
+        </select>
       </div>
 
       <div class="field">
@@ -617,12 +638,13 @@
       </div>
 
       <div class="field">
-        <label>Лимит max_tokens на ответ (убирает ошибку 402 из-за резерва баланса)</label>
+        <label>Лимит max_tokens на ответ (главная защита от ошибки 402 на малом балансе)</label>
         <select id="inpMaxTokens">
-          <option value="3000">3000 (супер-экономный тест)</option>
-          <option value="6000">6000 (рек. — без лишнего резерва 402)</option>
-          <option value="12000">12000 (длинные рассуждения high)</option>
-          <option value="0">Без лимита (требует большой баланс под резерв)</option>
+          <option value="1500">1500 (ультра-эконом, баланс до 50 ₽)</option>
+          <option value="2048">2048 (рек. для теста — без резерва 402)</option>
+          <option value="4096">4096 (боевой оптимальный)</option>
+          <option value="8000">8000 (длинные рассуждения high, баланс от 500 ₽)</option>
+          <option value="0">Без лимита (опасно на малом балансе!)</option>
         </select>
       </div>
 
@@ -929,6 +951,20 @@ ${CORE_STYLE_RULES}
 4. Экстремальная лаконичность для быстрого переписывания на бланк: пиши плотно и сухо, используй математические символы ($\\Rightarrow$, $\\Leftrightarrow$, $\\equiv$, $\\forall$, $\\exists$, $\\in$), компактные цепочки вычислений в строку, все формулы строго в LaTeX ($...$ и $$...$$), объём до 1 страницы А4.
 5. Заканчивай строго отдельной строкой: **Ответ:** ...`;
 
+    const COMBINED_AUDIT_FINALIZER_PROMPT = `Ты — жесткий председатель олимпиадного жюри И редактор чистовиков на 100% максимальный балл.
+Тебе даны: (1) оригинальные фото условия задачи №[NUM], (2) черновик решения.
+
+Выполни мысленно (не засоряя итог водой) жёсткий аудит по 4 пунктам:
+1. Сверь с оригинальным фото КАЖДОЕ число, знак, степень, индекс, единицу СИ и схему.
+2. Пересчитай вручную всю арифметику, дроби, остатки, переводы в СИ и подстановки.
+3. Проверь ОДЗ, потерю/лишние корни, единственность ответа («Оценка + Пример»), условия применимости теорем и физические режимы.
+4. Если черновик сломан — полностью перерешай с нуля по фото; если есть мелкие косяки — исправь каждый.
+
+Формат вывода (строго соблюдай):
+- НИКАКОГО ИИ-стиля, вступлений и мета-фраз про «черновик» или «ошибки». Первое слово ответа = первое слово чистового решения.
+- Пиши максимально сжато и сухо, кванторы ($\Rightarrow, \Leftrightarrow, \equiv, \forall, \exists, \in$), вычисления компактно в строку, формулы строго в LaTeX ($...$ и $$...$$), объём до 1 стр. А4.
+- Заканчивай строго отдельной строкой: **Ответ:** ...`;
+
     const SVG_SYSTEM_PROMPT = `Ты — инженер-чертёжник для олимпиад по физике, геометрии и машиностроению.
 Твоя задача: посмотреть на условие задачи с фото и итоговое решение, и решить — нужен ли для оформления на бланке чертёж / схема / рисунок (геометрическая фигура, силы и оси, кинематическая схема, электрическая цепь, ход лучей, график процесса).
 
@@ -946,7 +982,7 @@ ${CORE_STYLE_RULES}
     // 2. КОНФИГУРАЦИЯ И АВТОСОХРАНЕНИЕ (localStorage)
     // =========================================================================
 
-    const STORAGE_KEY = "olymp_pwa_v3_cfg";
+    const STORAGE_KEY = "olymp_pwa_v4_cfg";
     const CUSTOM_PROMPTS_KEY = "olymp_pwa_v3_custom_prompts";
 
     const PROVIDER_ENDPOINTS = {
@@ -956,38 +992,42 @@ ${CORE_STYLE_RULES}
       custom: ""
     };
 
+    // БЕЗОПАСНЫЕ ЭКОНОМНЫЕ ДЕФОЛТЫ: при открытии в новом браузере НЕ сжигают баланс
     const DEFAULT_CFG = {
       provider: "proxyapi",
       apiKey: "",
       baseUrl: "https://api.proxyapi.ru/v1/chat/completions",
+      pipelineMode: "fast",
       modelParser: "google/gemini-3.8-flash",
-      modelSolver: "google/gemini-4-neon",
-      modelReviewer: "openai/gpt-6.2-sol",
-      modelFinalizer: "google/gemini-4-neon",
+      modelSolver: "google/gemini-3.8-flash",
+      modelReviewer: "google/gemini-3.8-flash",
+      modelFinalizer: "google/gemini-3.8-flash",
       modelSvg: "google/gemini-3.8-flash",
-      reasonSolver: "high",
-      reasonReviewer: "high",
-      reasonFinalizer: "medium",
-      concurrency: 3,
-      maxTokens: 6000,
+      reasonSolver: "off",
+      reasonReviewer: "off",
+      reasonFinalizer: "off",
+      concurrency: 1,
+      maxTokens: 2048,
       stream: true,
       olympId: "zvezda",
-      dirId: "machinery",
-      enableSvg: true
+      dirId: "natsci",
+      enableSvg: false
     };
 
     function loadConfig() {
       try {
         const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-        // Мягкая миграция ключа из старой версии v2, если пользователь уже вводил
+        // Переносим ключ и выбранную олимпиаду из v3/v2, но НЕ переносим старые дорогие модели и авто-SVG
         if (!parsed.apiKey) {
-          const old = JSON.parse(localStorage.getItem("olymp_openrouter_cfg_v2") || "{}");
-          if (old.apiKey) {
-            parsed.apiKey = old.apiKey;
-            if (old.baseUrl && old.baseUrl.includes("proxyapi.ru")) {
-              parsed.provider = old.baseUrl.includes("/openrouter/") ? "proxyapi_or" : "proxyapi";
-              parsed.baseUrl = old.baseUrl;
-            }
+          const old3 = JSON.parse(localStorage.getItem("olymp_pwa_v3_cfg") || "{}");
+          const old2 = JSON.parse(localStorage.getItem("olymp_openrouter_cfg_v2") || "{}");
+          const srcOld = old3.apiKey ? old3 : old2;
+          if (srcOld.apiKey) {
+            parsed.apiKey = srcOld.apiKey;
+            if (srcOld.provider) parsed.provider = srcOld.provider;
+            if (srcOld.baseUrl) parsed.baseUrl = srcOld.baseUrl;
+            if (srcOld.olympId) parsed.olympId = srcOld.olympId;
+            if (srcOld.dirId) parsed.dirId = srcOld.dirId;
           }
         }
         return { ...DEFAULT_CFG, ...parsed };
@@ -1056,7 +1096,10 @@ ${CORE_STYLE_RULES}
     function updateProfileStrip() {
       const { olymp, dir } = getCurrentDirObj();
       lblActiveProfile.textContent = `${olymp.name} → ${dir.name}`;
-      lblActiveSvg.textContent = cfg.enableSvg ? "📐 SVG: ВКЛ" : "📐 SVG: ВЫКЛ";
+      const modeMap = { fast: "1 эт.", balanced: "2 эт.", full: "3 эт." };
+      const shortModel = (cfg.modelSolver || "").split("/").pop();
+      const svgTag = cfg.enableSvg ? " +📐" : "";
+      lblActiveSvg.textContent = `${modeMap[cfg.pipelineMode] || "1 эт."} · ${shortModel}${svgTag}`;
     }
 
     function renderOlympiadUI() {
@@ -1075,7 +1118,6 @@ ${CORE_STYLE_RULES}
           cfg.olympId = oid;
           const firstDirKey = Object.keys(o.directions)[0];
           cfg.dirId = firstDirKey;
-          cfg.enableSvg = Boolean(o.directions[firstDirKey].needsSvg);
           saveConfigSilent();
           renderOlympiadUI();
         };
@@ -1086,10 +1128,9 @@ ${CORE_STYLE_RULES}
       Object.entries(olymp.directions).forEach(([did, d]) => {
         const b = document.createElement("button");
         b.className = `chip ${cfg.dirId === did ? "selected" : ""}`;
-        b.textContent = d.name + (d.needsSvg ? " 📐" : "");
+        b.textContent = d.name;
         b.onclick = () => {
           cfg.dirId = did;
-          cfg.enableSvg = Boolean(d.needsSvg);
           saveConfigSilent();
           renderOlympiadUI();
         };
@@ -1160,6 +1201,7 @@ ${CORE_STYLE_RULES}
     // =========================================================================
 
     const inpProvider = document.getElementById("inpProvider");
+    const inpPipelineMode = document.getElementById("inpPipelineMode");
     const inpApiKey = document.getElementById("inpApiKey");
     const inpBaseUrl = document.getElementById("inpBaseUrl");
     const inpModelParser = document.getElementById("inpModelParser");
@@ -1178,6 +1220,7 @@ ${CORE_STYLE_RULES}
 
     function fillSettingsUI() {
       inpProvider.value = cfg.provider;
+      inpPipelineMode.value = cfg.pipelineMode || "fast";
       inpApiKey.value = cfg.apiKey;
       inpBaseUrl.value = cfg.baseUrl;
       inpModelParser.value = cfg.modelParser;
@@ -1189,12 +1232,14 @@ ${CORE_STYLE_RULES}
       inpReasonReviewer.value = cfg.reasonReviewer;
       inpReasonFinalizer.value = cfg.reasonFinalizer;
       inpConcurrency.value = String(cfg.concurrency);
-      inpMaxTokens.value = String(cfg.maxTokens ?? 6000);
+      inpMaxTokens.value = String(cfg.maxTokens ?? 2048);
       chkStream.checked = Boolean(cfg.stream);
+      updateProfileStrip();
     }
 
     function readSettingsFromUI() {
       cfg.provider = inpProvider.value;
+      cfg.pipelineMode = inpPipelineMode.value || "fast";
       cfg.apiKey = inpApiKey.value.trim();
       cfg.baseUrl = inpBaseUrl.value.trim() || PROVIDER_ENDPOINTS.proxyapi;
       cfg.modelParser = inpModelParser.value.trim() || DEFAULT_CFG.modelParser;
@@ -1205,10 +1250,11 @@ ${CORE_STYLE_RULES}
       cfg.reasonSolver = inpReasonSolver.value;
       cfg.reasonReviewer = inpReasonReviewer.value;
       cfg.reasonFinalizer = inpReasonFinalizer.value;
-      cfg.concurrency = Number(inpConcurrency.value) || 3;
+      cfg.concurrency = Number(inpConcurrency.value) || 1;
       cfg.maxTokens = Number(inpMaxTokens.value);
       cfg.stream = chkStream.checked;
       saveConfigSilent();
+      updateProfileStrip();
     }
 
     fillSettingsUI();
@@ -1216,7 +1262,7 @@ ${CORE_STYLE_RULES}
 
     // Автосохранение при любом изменении поля (чтобы нельзя было забыть нажать Сохранить)
     [
-      inpApiKey, inpBaseUrl, inpModelParser, inpModelSolver,
+      inpPipelineMode, inpApiKey, inpBaseUrl, inpModelParser, inpModelSolver,
       inpModelReviewer, inpModelFinalizer, inpModelSvg,
       inpReasonSolver, inpReasonReviewer, inpReasonFinalizer,
       inpConcurrency, inpMaxTokens, chkStream
@@ -1235,6 +1281,7 @@ ${CORE_STYLE_RULES}
 
     document.getElementById("btnPresetProxyTest").onclick = () => {
       inpProvider.value = "proxyapi";
+      inpPipelineMode.value = "fast";
       inpBaseUrl.value = PROVIDER_ENDPOINTS.proxyapi;
       inpModelParser.value = "google/gemini-3.8-flash";
       inpModelSolver.value = "google/gemini-3.8-flash";
@@ -1245,32 +1292,38 @@ ${CORE_STYLE_RULES}
       inpReasonReviewer.value = "off";
       inpReasonFinalizer.value = "off";
       inpConcurrency.value = "1";
-      inpMaxTokens.value = "3000";
+      inpMaxTokens.value = "2048";
       chkStream.checked = true;
+      cfg.enableSvg = false;
+      chkEnableSvg.checked = false;
       readSettingsFromUI();
-      setSettingsMsg("Применён пресет ProxyAPI (Тест ~3 ₽): Gemini 3.8 Flash, без reasoning, 1 поток, max_tokens=3000.", "ok");
+      setSettingsMsg("Применён пресет «Тест (~2 ₽/зад.)»: 1 этап, Gemini 3.8 Flash, без reasoning, авто-SVG выкл, max_tokens=2048.", "ok");
     };
 
     document.getElementById("btnPresetProxyOpt").onclick = () => {
       inpProvider.value = "proxyapi";
+      inpPipelineMode.value = "balanced";
       inpBaseUrl.value = PROVIDER_ENDPOINTS.proxyapi;
       inpModelParser.value = "google/gemini-3.8-flash";
       inpModelSolver.value = "google/gemini-4-neon";
       inpModelReviewer.value = "openai/gpt-6.2-sol";
       inpModelFinalizer.value = "google/gemini-4-neon";
       inpModelSvg.value = "google/gemini-3.8-flash";
-      inpReasonSolver.value = "high";
-      inpReasonReviewer.value = "high";
-      inpReasonFinalizer.value = "medium";
-      inpConcurrency.value = "3";
-      inpMaxTokens.value = "6000";
+      inpReasonSolver.value = "medium";
+      inpReasonReviewer.value = "medium";
+      inpReasonFinalizer.value = "off";
+      inpConcurrency.value = "2";
+      inpMaxTokens.value = "4096";
       chkStream.checked = true;
+      cfg.enableSvg = false;
+      chkEnableSvg.checked = false;
       readSettingsFromUI();
-      setSettingsMsg("Применён пресет ProxyAPI (Оптимальный): Gemini 4 Neon + GPT-6.2 Sol, reasoning=high, 3 потока, max_tokens=6000.", "ok");
+      setSettingsMsg("Применён пресет «Боевой Эконом»: 2 этапа (Neon → Sol аудит+чистовик), medium, 2 потока, max_tokens=4096.", "ok");
     };
 
     document.getElementById("btnPresetProxyMax").onclick = () => {
       inpProvider.value = "proxyapi";
+      inpPipelineMode.value = "full";
       inpBaseUrl.value = PROVIDER_ENDPOINTS.proxyapi;
       inpModelParser.value = "google/gemini-3.8-flash";
       inpModelSolver.value = "openai/gpt-6.3-astra";
@@ -1281,10 +1334,10 @@ ${CORE_STYLE_RULES}
       inpReasonReviewer.value = "high";
       inpReasonFinalizer.value = "medium";
       inpConcurrency.value = "3";
-      inpMaxTokens.value = "12000";
+      inpMaxTokens.value = "8000";
       chkStream.checked = true;
       readSettingsFromUI();
-      setSettingsMsg("Применён пресет ProxyAPI (Максимум): GPT-6.3 Astra + Gemini 4 Carbon, reasoning=high, 3 потока, max_tokens=12000.", "ok");
+      setSettingsMsg("Применён пресет «Олимпиада Макс»: 3 этапа (Astra + Carbon + Neon), high, 3 потока (нужен баланс от 500 ₽).", "ok");
     };
 
     document.getElementById("btnPresetOrFree").onclick = () => {
@@ -1653,6 +1706,7 @@ ${CORE_STYLE_RULES}
       let useCompletionTokensField = false;
       let droppedReasoningOnce = false;
       let switchedMaxTokensOnce = false;
+      let rescued402Once = false;
 
       for (let attempt = 1; attempt <= 5; attempt++) {
         const controller = new AbortController();
@@ -1715,7 +1769,15 @@ ${CORE_STYLE_RULES}
               continue;
             }
             if (res.status === 402) {
-              throw new Error(`HTTP 402 (баланс/резерв): ${rawMsg}`);
+              // Если 402 прилетел из-за слишком большого резерва max_tokens или reasoning — один раз пробуем ужать (отклонённый 402 бесплатен)
+              if (!rescued402Once && (currentMaxTokens === 0 || currentMaxTokens > 1500 || currentReasoning !== "off")) {
+                rescued402Once = true;
+                currentMaxTokens = 1500;
+                currentReasoning = "off";
+                if (onStatus) onStatus("Резерв 402: сжимаю лимит до 1500 ток. и повторяю...");
+                continue;
+              }
+              throw new Error(`HTTP 402 [${model}]: ${rawMsg}`);
             }
             if (res.status === 401) {
               throw new Error(`Неверный API-ключ (401): ${rawMsg}`);
@@ -1833,7 +1895,7 @@ ${CORE_STYLE_RULES}
           "off",
           (s) => setMeta(`4/4 SVG: ${s}`),
           null,
-          3000
+          2048
         );
 
         const cleanSvg = extractCleanSvg(rawSvg);
@@ -1849,7 +1911,9 @@ ${CORE_STYLE_RULES}
       const num = String(task.number);
       const preview = task.preview || "";
       const start = Date.now();
-      const totalSteps = cfg.enableSvg ? 4 : 3;
+      const mode = cfg.pipelineMode || "fast";
+      const baseSteps = mode === "fast" ? 1 : (mode === "balanced" ? 2 : 3);
+      const totalSteps = baseSteps + (cfg.enableSvg ? 1 : 0);
 
       const item = tasksMap.get(num) || {
         number: num,
@@ -1857,12 +1921,16 @@ ${CORE_STYLE_RULES}
         status: "pending",
         stage: "Запуск...",
         final_solution: "",
+        stage_warning: "",
         debug_critique: "",
         verdict: null,
         svg_code: "",
         svg_error: ""
       };
       item.status = "pending";
+      item.stage_warning = "";
+      item.debug_critique = "";
+      item.verdict = null;
       item.svg_code = "";
       item.svg_error = "";
       tasksMap.set(num, item);
@@ -1874,91 +1942,159 @@ ${CORE_STYLE_RULES}
         updateCardMeta(num);
       };
 
-      try {
-        const solverSys = getActiveSolverPrompt();
-        const reviewerSys = getActiveReviewerPrompt().replace(/\[NUM\]/g, num);
-        const { olymp, dir } = getCurrentDirObj();
+      const streamToBody = (partialText) => {
+        const warnEl = document.getElementById(`warn-${num}`);
+      if (warnEl) {
+        if (item.stage_warning) {
+          warnEl.textContent = item.stage_warning;
+          warnEl.classList.add("visible");
+        } else {
+          warnEl.textContent = "";
+          warnEl.classList.remove("visible");
+        }
+      }
 
-        // ---------- ЭТАП 1: РЕШАЛА ----------
-        setStage(`1/${totalSteps} Решаю`);
+      const body = document.getElementById(`body-${num}`);
+        if (body) {
+          body.classList.remove("is-error");
+          body.style.color = "";
+          body.innerHTML = formatMathMarkdown(partialText);
+        }
+      };
+
+      const solverSys = getActiveSolverPrompt();
+      const reviewerSys = getActiveReviewerPrompt().replace(/\[NUM\]/g, num);
+      const combinedSys = COMBINED_AUDIT_FINALIZER_PROMPT.replace(/\[NUM\]/g, num);
+      const { olymp, dir } = getCurrentDirObj();
+
+      // ---------- ЭТАП 1: РЕШАЛА (сразу сохраняем и показываем, чтобы оплаченный результат никогда не пропадал!) ----------
+      let draft = "";
+      try {
+        setStage(`1/${totalSteps} Решаю (${cfg.modelSolver.split("/").pop()})`);
         const solverUser =
           `Реши ТОЛЬКО задачу №${num} с прикреплённых фото (ориентир по условию: «${preview}»).\n` +
           "Читай все числа, знаки, индексы и чертежи строго с оригинальных фото. Напиши идеальное решение по всем правилам.";
 
-        const draft = await askVisionModel(
+        draft = await askVisionModel(
           cfg.modelSolver,
           solverSys,
           solverUser,
           imageDataUrls,
           cfg.reasonSolver,
-          (s) => setStage(`1/${totalSteps} Решала: ${s}`)
+          (s) => setStage(`1/${totalSteps} Решала: ${s}`),
+          mode === "fast" ? streamToBody : null
         );
 
-        // ---------- ЭТАП 2: ЗЛОЙ ПРОВЕРЯЮЩИЙ ----------
-        setStage(`2/${totalSteps} Проверяю`);
-        const revUser =
-          `Олимпиада: ${olymp.name} — ${dir.name}. Задача №${num} с фото («${preview}»).\n\n` +
-          `--- РЕШЕНИЕ УЧАСТНИКА ---\n${draft}\n\n` +
-          "Проведи максимально беспощадный аудит по всем 5 пунктам. Сверь условие с фото, пересчитай всю арифметику, найди любую логическую дыру.";
-
-        const critique = await askVisionModel(
-          cfg.modelReviewer,
-          reviewerSys,
-          revUser,
-          imageDataUrls,
-          cfg.reasonReviewer,
-          (s) => setStage(`2/${totalSteps} Проверяющий: ${s}`)
-        );
-        const verdict = detectVerdict(critique);
-
-        // ---------- ЭТАП 3: ФИНАЛИЗАТОР ПОД БЛАНК ----------
-        setStage(`3/${totalSteps} Чистовик`);
-        const finUser =
-          `Олимпиада: ${olymp.name} — ${dir.name}. Задача №${num} с фото.\n\n` +
-          `--- ЧЕРНОВИК ---\n${draft}\n\n` +
-          `--- РАЗБОР ПРОВЕРЯЮЩЕГО ---\n${critique}\n\n` +
-          "Собери итоговый безупречный чистовик под бланк на максимальный балл. Помни: при критической ошибке — решай с нуля по фото; без воды и ИИ-вступлений; финал строго **Ответ:** ...";
-
-        const finalSol = await askVisionModel(
-          cfg.modelFinalizer,
-          FINALIZER_SYSTEM_PROMPT,
-          finUser,
-          imageDataUrls,
-          cfg.reasonFinalizer,
-          (s) => setStage(`3/${totalSteps} Чистовик: ${s}`),
-          (partialText) => {
-            // Живой показ чистовика по мере стриминга
-            const body = document.getElementById(`body-${num}`);
-            if (body) {
-              body.classList.remove("is-error");
-              body.style.color = "";
-              body.innerHTML = formatMathMarkdown(partialText);
-            }
-          }
-        );
-
+        // Мгновенно фиксируем оплаченный результат 1-го этапа на экране!
         item.status = "ok";
-        item.final_solution = finalSol;
-        item.debug_critique = critique;
-        item.verdict = verdict;
+        item.final_solution = draft;
+        item.verdict = mode === "fast" ? { label: "1 этап", cls: "verdict-ok" } : { label: "Черновик Э1", cls: "verdict-warn" };
         renderTabs();
         updateCardContent(num);
-
-        // ---------- ЭТАП 4: SVG-ЧЕРТЁЖ (если включён для направления) ----------
-        if (cfg.enableSvg) {
-          await runSvgStage(num, preview, finalSol, imageDataUrls);
-        }
-
-        const elapsed = ((Date.now() - start) / 1000).toFixed(1);
-        item.stage = `✓ ${elapsed}с` + (item.svg_code ? " + 📐" : "");
-        updateCardMeta(num);
       } catch (err) {
         item.status = "error";
-        item.stage = "Ошибка";
-        item.final_solution = `Не удалось решить №${num}: ${err.message}`;
+        item.stage = "Ошибка Э1";
+        item.final_solution = `Ошибка на Этапе 1 (${cfg.modelSolver}): ${err.message}`;
         renderTabs();
         updateCardContent(num);
+        return;
       }
+
+      // ---------- РЕЖИМ 2 ЭТАПА (Решала -> Проверка+Чистовик в 1 запросе) ----------
+      if (mode === "balanced") {
+        try {
+          setStage(`2/${totalSteps} Аудит+Чистовик`);
+          const combUser =
+            `Олимпиада: ${olymp.name} — ${dir.name}. Задача №${num} с фото («${preview}»).\n\n` +
+            `--- ЧЕРНОВИК РЕШЕНИЯ ---\n${draft}\n\n` +
+            "Сверь с фото, пересчитай всю арифметику, исправь все косяки и выдай сразу идеальный компактный чистовик под бланк (без воды, финал строго **Ответ:** ...).";
+
+          const polished = await askVisionModel(
+            cfg.modelReviewer,
+            combinedSys,
+            combUser,
+            imageDataUrls,
+            cfg.reasonReviewer,
+            (s) => setStage(`2/${totalSteps} Аудит: ${s}`),
+            streamToBody
+          );
+
+          item.final_solution = polished;
+          item.verdict = { label: "Проверено (2 эт.)", cls: "verdict-ok" };
+          updateCardContent(num);
+        } catch (err) {
+          item.stage_warning = `⚠ Этап 2 (${cfg.modelReviewer}) не прошёл: ${err.message}\nНиже сохранено оплаченное решение Этапа 1.`;
+          updateCardContent(num);
+        }
+      }
+
+      // ---------- РЕЖИМ 3 ЭТАПА (Решала -> Злой проверяющий -> Чистовик без повторного фото) ----------
+      if (mode === "full") {
+        let critique = "";
+        let stage2Ok = false;
+        try {
+          setStage(`2/${totalSteps} Проверяю`);
+          const revUser =
+            `Олимпиада: ${olymp.name} — ${dir.name}. Задача №${num} с фото («${preview}»).\n\n` +
+            `--- РЕШЕНИЕ УЧАСТНИКА ---\n${draft}\n\n` +
+            "Проведи максимально беспощадный аудит по всем 5 пунктам. Сверь условие с фото, пересчитай всю арифметику, найди любую логическую дыру.";
+
+          critique = await askVisionModel(
+            cfg.modelReviewer,
+            reviewerSys,
+            revUser,
+            imageDataUrls,
+            cfg.reasonReviewer,
+            (s) => setStage(`2/${totalSteps} Проверяющий: ${s}`)
+          );
+          item.debug_critique = critique;
+          item.verdict = detectVerdict(critique);
+          stage2Ok = true;
+          updateCardContent(num);
+        } catch (err) {
+          item.stage_warning = `⚠ Этап 2 (${cfg.modelReviewer}) не прошёл: ${err.message}\nСохранено оплаченное решение Этапа 1.`;
+          updateCardContent(num);
+        }
+
+        if (stage2Ok) {
+          try {
+            setStage(`3/${totalSteps} Чистовик`);
+            const finUser =
+              `Олимпиада: ${olymp.name} — ${dir.name}. Задача №${num} («${preview}»).\n\n` +
+              `--- ЧЕРНОВИК ---\n${draft}\n\n` +
+              `--- РАЗБОР ПРОВЕРЯЮЩЕГО ---\n${critique}\n\n` +
+              "Собери итоговый безупречный чистовик под бланк на максимальный балл. Без воды и ИИ-вступлений; финал строго **Ответ:** ...";
+
+            // Если проверяющий нашёл критическую ошибку чтения фото — шлём фото; иначе экономим токены и шлём без фото!
+            const finImages = /КРИТИЧЕСКАЯ ОШИБКА/i.test(critique) ? imageDataUrls : [];
+
+            const finalSol = await askVisionModel(
+              cfg.modelFinalizer,
+              FINALIZER_SYSTEM_PROMPT,
+              finUser,
+              finImages,
+              cfg.reasonFinalizer,
+              (s) => setStage(`3/${totalSteps} Чистовик: ${s}`),
+              streamToBody
+            );
+
+            item.final_solution = finalSol;
+            updateCardContent(num);
+          } catch (err) {
+            item.stage_warning = `⚠ Этап 3 (${cfg.modelFinalizer}) не прошёл: ${err.message}\nСохранено решение Этапа 1 и разбор проверяющего.`;
+            updateCardContent(num);
+          }
+        }
+      }
+
+      // ---------- ЭТАП SVG (ТОЛЬКО если пользователь сам включил авто-SVG) ----------
+      if (cfg.enableSvg && item.status === "ok" && !item.stage_warning) {
+        await runSvgStage(num, preview, item.final_solution, imageDataUrls);
+      }
+
+      const elapsed = ((Date.now() - start) / 1000).toFixed(1);
+      item.stage = (item.stage_warning ? `⚠ ${elapsed}с` : `✓ ${elapsed}с`) + (item.svg_code ? " + 📐" : "");
+      updateCardMeta(num);
     }
 
     async function runWithConcurrency(items, limit, workerFn) {
@@ -2178,6 +2314,7 @@ ${CORE_STYLE_RULES}
             <span class="task-meta" id="meta-${num}">${escapeHtml(item.stage)}</span>
           </div>
           <div class="task-preview">${escapeHtml(item.preview)}</div>
+          <div class="stage-warn" id="warn-${num}"></div>
           <div class="task-body" id="body-${num}" style="color: var(--muted);">${item.status === "idle" ? "Нажми «▶ Решить» ниже, чтобы запустить только эту задачу." : "Ожидаю решение..."}</div>
           <div class="svg-wrap" id="svg-wrap-${num}">
             <div class="svg-caption">
