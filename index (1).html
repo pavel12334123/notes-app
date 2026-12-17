@@ -1,0 +1,2395 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="theme-color" content="#000000" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>Notes</title>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #070707;
+      --border: #1e1e1e;
+      --text: #868686;
+      --text-strong: #adadad;
+      --muted: #4f4f4f;
+      --accent: #6c8a72;
+      --accent-soft: #102014;
+      --warn: #b38a4c;
+      --danger: #d95c5c;
+      --svg-opacity: 0.92;
+    }
+
+    body.dim-stealth {
+      --text: #4e4e4e;
+      --text-strong: #666666;
+      --muted: #2e2e2e;
+      --border: #141414;
+      --svg-opacity: 0.58;
+    }
+
+    body.dim-bright {
+      --text: #c8c8c8;
+      --text-strong: #ededed;
+      --muted: #828282;
+      --border: #2e2e2e;
+      --svg-opacity: 1;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+      font-size: 16px;
+      line-height: 1.55;
+      min-height: 100vh;
+      overscroll-behavior-y: none;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 60;
+      background: rgba(0, 0, 0, 0.96);
+      border-bottom: 1px solid var(--border);
+      padding: calc(env(safe-area-inset-top) + 6px) 10px 6px 10px;
+    }
+
+    .controls-row {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .btn {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .btn:active { background: #141414; }
+    .btn.active { border-color: var(--accent); color: var(--text-strong); background: var(--accent-soft); }
+    .btn.danger { border-color: #4d2424; color: var(--danger); }
+
+    .btn-big {
+      width: 100%;
+      padding: 17px 14px;
+      font-size: 16px;
+      font-weight: 600;
+      border-radius: 12px;
+      text-align: center;
+      background: #080808;
+      border: 1px solid #262626;
+      color: var(--text-strong);
+      cursor: pointer;
+    }
+
+    .btn-big:active { background: #121212; }
+    .btn-solve { border-color: var(--accent); background: #061108; }
+
+    .hud {
+      margin-left: auto;
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .profile-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 6px;
+      padding: 5px 8px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: #040404;
+      font-size: 12px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .profile-strip strong {
+      color: var(--text-strong);
+      font-weight: 600;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      margin-top: 7px;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+
+    .tab {
+      flex: 0 0 auto;
+      padding: 6px 12px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: #000;
+      color: var(--muted);
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .tab.ready { color: var(--text); }
+    .tab.err { color: var(--danger); border-color: #4d2424; }
+    .tab.active {
+      border-color: var(--text-strong);
+      color: var(--text-strong);
+      background: #0f0f0f;
+    }
+
+    .container {
+      padding: 12px 14px calc(env(safe-area-inset-bottom) + 95px) 14px;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    .panel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 6px;
+      margin-bottom: 12px;
+    }
+    .panel.hidden { display: none; }
+
+    .box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      background: #050505;
+    }
+
+    .box-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-strong);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 8px;
+    }
+
+    .field label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .field input, .field select, .field textarea {
+      background: #000;
+      color: var(--text-strong);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 9px 10px;
+      font-size: 14px;
+      width: 100%;
+      font-family: inherit;
+    }
+
+    .field textarea {
+      min-height: 110px;
+      font-size: 12px;
+      line-height: 1.45;
+      resize: vertical;
+    }
+
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      padding: 7px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #000;
+      color: var(--text);
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .chip.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--text-strong);
+      font-weight: 600;
+    }
+
+    .models-list {
+      max-height: 220px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 12px;
+      background: #000;
+      display: none;
+    }
+    .models-list.open { display: block; }
+
+    .model-chip {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 4px;
+      border-bottom: 1px solid #141414;
+      cursor: pointer;
+    }
+    .model-chip:last-child { border-bottom: none; }
+    .model-chip:active { background: #121212; }
+    .model-id { color: var(--text-strong); word-break: break-all; }
+    .model-price { color: var(--muted); flex-shrink: 0; font-size: 11px; }
+
+    .photo-pills {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      color: var(--text);
+    }
+    .pill button {
+      background: none;
+      border: none;
+      color: var(--danger);
+      font-size: 16px;
+      cursor: pointer;
+      padding: 0 2px;
+    }
+
+    .status-line {
+      font-size: 13px;
+      color: var(--muted);
+      min-height: 18px;
+      white-space: pre-wrap;
+    }
+    .status-line.error {
+      color: var(--danger);
+      font-weight: 500;
+    }
+    .status-line.ok {
+      color: var(--accent);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text);
+      padding: 4px 0;
+    }
+    .toggle-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+    }
+
+    .task-card {
+      border-bottom: 1px solid var(--border);
+      padding: 16px 0 22px 0;
+    }
+
+    .task-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .task-num {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-strong);
+    }
+
+    .task-meta {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .task-preview {
+      font-size: 13px;
+      color: var(--muted);
+      border-left: 2px solid var(--border);
+      padding-left: 10px;
+      margin-bottom: 12px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .task-body {
+      font-size: 16px;
+      color: var(--text);
+      overflow-x: auto;
+    }
+
+    .task-body strong { color: var(--text-strong); }
+    .task-body p { margin: 0 0 10px 0; }
+    .task-body.is-error { color: var(--danger); }
+
+    .katex { font-size: 1.08em; color: var(--text-strong); }
+    .katex-display { margin: 10px 0; overflow-x: auto; overflow-y: hidden; }
+
+    .svg-wrap {
+      margin-top: 14px;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #000000;
+      display: none;
+    }
+    .svg-wrap.visible { display: block; }
+    .svg-caption {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .svg-canvas {
+      width: 100%;
+      overflow-x: auto;
+      text-align: center;
+      opacity: var(--svg-opacity);
+    }
+    .svg-canvas svg {
+      max-width: 100%;
+      height: auto;
+      background: #000000 !important;
+      display: block;
+      margin: 0 auto;
+    }
+
+    .task-actions {
+      margin-top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .critique-box {
+      margin-top: 8px;
+      padding: 9px 10px;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      display: none;
+      white-space: pre-wrap;
+      background: #030303;
+    }
+    .critique-box.open { display: block; }
+
+    .verdict-badge {
+      display: inline-block;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      margin-left: 6px;
+    }
+    .verdict-ok { color: var(--accent); border-color: var(--accent); }
+    .verdict-warn { color: var(--warn); border-color: var(--warn); }
+    .verdict-crit { color: var(--danger); border-color: var(--danger); }
+
+    .hidden-input { display: none; }
+  </style>
+</head>
+<body>
+
+  <div class="topbar">
+    <div class="controls-row">
+      <button class="btn" id="btnToggleCam" title="Камера">📷</button>
+      <button class="btn" id="btnToggleOlymp" title="Олимпиады и промпты">🏆</button>
+      <button class="btn" id="btnToggleSettings" title="Настройки API">⚙</button>
+      <button class="btn" id="btnGyro">Гиро: ВЫКЛ</button>
+      <button class="btn" id="btnZero" title="Запомнить положение ноги как 0°">0°</button>
+      <button class="btn" id="btnAuto">Авто</button>
+      <button class="btn" id="btnDim">☀ Сред</button>
+      <span class="hud" id="hudStatus">готов</span>
+    </div>
+    <div class="profile-strip" id="profileStrip">
+      <span>Профиль: <strong id="lblActiveProfile">Звезда → Машиностроение</strong></span>
+      <span id="lblActiveSvg">📐 SVG: ВКЛ</span>
+    </div>
+    <div class="tabs" id="tabsBar"></div>
+  </div>
+
+  <div class="container">
+
+    <!-- ==================== ВКЛАДКА «ОЛИМПИАДЫ» ==================== -->
+    <div class="panel box hidden" id="olympBox">
+      <div class="box-title">
+        <span>🏆 Олимпиада и направление</span>
+        <button class="btn" id="btnCloseOlymp">Готово</button>
+      </div>
+
+      <div class="field">
+        <label>1. Выбери олимпиаду:</label>
+        <div class="chip-group" id="olympChips"></div>
+      </div>
+
+      <div class="field">
+        <label>2. Выбери направление (подставится свой профильный промпт):</label>
+        <div class="chip-group" id="dirChips"></div>
+      </div>
+
+      <label class="toggle-row">
+        <input type="checkbox" id="chkEnableSvg" />
+        <span>4-й этап: рисовать SVG-чертёж (если в задаче нужен рисунок / схема)</span>
+      </label>
+
+      <div class="controls-row">
+        <button class="btn" id="btnTogglePromptEditor">📝 Посмотреть / подправить промпт направления</button>
+        <button class="btn" id="btnResetPrompts" style="display:none;">↺ Сбросить к стандарту</button>
+      </div>
+
+      <div id="promptEditorWrap" style="display:none; margin-top: 6px;">
+        <div class="field">
+          <label>Системный промпт Решалы (Этап 1) для выбранного направления:</label>
+          <textarea id="txtSolverPrompt"></textarea>
+        </div>
+        <div class="field">
+          <label>Системный промпт Злого Проверяющего (Этап 2):</label>
+          <textarea id="txtReviewerPrompt"></textarea>
+        </div>
+        <div class="controls-row">
+          <button class="btn active" id="btnSaveCustomPrompt">Сохранить правки промпта</button>
+        </div>
+      </div>
+      <div class="status-line" id="olympStatus"></div>
+    </div>
+
+    <!-- ==================== НАСТРОЙКИ API ==================== -->
+    <div class="panel box hidden" id="settingsBox">
+      <div class="box-title">
+        <span>⚙ Настройки API и моделей</span>
+        <button class="btn" id="btnCloseSettings">Закрыть</button>
+      </div>
+
+      <div class="field">
+        <label>Провайдер API</label>
+        <select id="inpProvider">
+          <option value="proxyapi">ProxyAPI (РФ, рубли/СБП, БЕЗ VPN)</option>
+          <option value="proxyapi_or">ProxyAPI — OpenRouter-шлюз (/openrouter/v1)</option>
+          <option value="openrouter">OpenRouter (нужен VPN, USD / :free)</option>
+          <option value="custom">Свой OpenAI-совместимый URL</option>
+        </select>
+      </div>
+
+      <div class="controls-row" style="margin-bottom: 6px;">
+        <button class="btn" id="btnPresetProxyTest">Proxy: Тест (~3 ₽)</button>
+        <button class="btn" id="btnPresetProxyOpt">Proxy: Оптимальный</button>
+        <button class="btn" id="btnPresetProxyMax">Proxy: Максимум</button>
+        <button class="btn" id="btnPresetOrFree">OR: Бесплатный</button>
+      </div>
+
+      <div class="field">
+        <label>API Key (хранится ТОЛЬКО локально на этом iPhone)</label>
+        <input id="inpApiKey" type="password" placeholder="sk-..." autocomplete="off" />
+      </div>
+
+      <div class="field">
+        <label>API Endpoint (адрес сервера, заполняется автоматически)</label>
+        <input id="inpBaseUrl" type="text" />
+      </div>
+
+      <div class="controls-row" style="margin-bottom: 4px;">
+        <button class="btn active" id="btnCheckBalance">💰 Проверить баланс и модели</button>
+      </div>
+      <div class="status-line" id="settingsStatus"></div>
+      <div class="models-list" id="modelsList"></div>
+
+      <div class="field">
+        <label>Этап 0: Парсер списка задач (быстрая Vision-модель)</label>
+        <input id="inpModelParser" type="text" />
+      </div>
+      <div class="field">
+        <label>Этап 1: Решала (главный флагман с фото)</label>
+        <input id="inpModelSolver" type="text" />
+      </div>
+      <div class="field">
+        <label>Этап 2: Злой проверяющий (обязательно ДРУГАЯ семья моделей!)</label>
+        <input id="inpModelReviewer" type="text" />
+      </div>
+      <div class="field">
+        <label>Этап 3: Финализатор под бланк</label>
+        <input id="inpModelFinalizer" type="text" />
+      </div>
+      <div class="field">
+        <label>Этап 4: Генератор SVG-чертежа (быстрая умная модель)</label>
+        <input id="inpModelSvg" type="text" />
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label>Рассуждения: Решала (Э1)</label>
+          <select id="inpReasonSolver">
+            <option value="off">Выкл</option>
+            <option value="low">low</option>
+            <option value="medium">medium</option>
+            <option value="high">high (рек.)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Рассуждения: Проверяющий (Э2)</label>
+          <select id="inpReasonReviewer">
+            <option value="off">Выкл</option>
+            <option value="low">low</option>
+            <option value="medium">medium</option>
+            <option value="high">high (рек.)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label>Рассуждения: Чистовик (Э3)</label>
+          <select id="inpReasonFinalizer">
+            <option value="off">Выкл</option>
+            <option value="low">low</option>
+            <option value="medium">medium (рек.)</option>
+            <option value="high">high</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Параллельность (потоков)</label>
+          <select id="inpConcurrency">
+            <option value="1">1 (по очереди)</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="6">6 (все сразу — рек.)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Лимит max_tokens на ответ (убирает ошибку 402 из-за резерва баланса)</label>
+        <select id="inpMaxTokens">
+          <option value="3000">3000 (супер-экономный тест)</option>
+          <option value="6000">6000 (рек. — без лишнего резерва 402)</option>
+          <option value="12000">12000 (длинные рассуждения high)</option>
+          <option value="0">Без лимита (требует большой баланс под резерв)</option>
+        </select>
+      </div>
+
+      <label class="toggle-row">
+        <input type="checkbox" id="chkStream" />
+        <span>Стриминг ответов (защищает Safari от обрыва на долгих задачах)</span>
+      </label>
+
+      <div class="controls-row" style="margin-top: 6px;">
+        <button class="btn active" id="btnSaveSettings">Сохранить настройки</button>
+      </div>
+    </div>
+
+    <!-- ==================== БЛОК СЪЁМКИ ==================== -->
+    <div class="panel" id="captureBox">
+      <button class="btn-big" id="btnTakePhoto">📷 Сфотографировать лист</button>
+      <button class="btn" id="btnPickFile" style="padding: 11px;">🖼 Выбрать из галереи / добавить 2-е фото</button>
+
+      <input class="hidden-input" id="camInput" type="file" accept="image/*" capture="environment" />
+      <input class="hidden-input" id="fileInput" type="file" accept="image/*" multiple />
+
+      <div class="photo-pills" id="photoPills"></div>
+
+      <div id="solveBtnsWrap" style="display:none; flex-direction:column; gap:8px;">
+        <button class="btn-big btn-solve" id="btnSolve">▶ Решить все задачи сразу</button>
+        <button class="btn" id="btnParseOnly" style="padding: 12px; font-size: 14px;">📋 Сначала распознать номера (решать по одной — экономно)</button>
+      </div>
+      <div class="status-line" id="captureHint">Выбери профиль в 🏆, проверь ключ в ⚙. Вспышку в камере iPhone отключи заранее.</div>
+    </div>
+
+    <div class="status-line" id="globalStatus"></div>
+    <div id="resultsContainer"></div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. БАЗА ОЛИМПИАД, НАПРАВЛЕНИЙ И ПРОФИЛЬНЫХ ПРОМПТОВ (МАКСИМАЛЬНЫЙ БАЛЛ)
+    // =========================================================================
+
+    const CORE_STYLE_RULES = `Строгие правила к формату и логике:
+1. Абсолютный запрет на ИИ-стиль: Полностью исключи вводные фразы, приветствия, рассуждения о том, как ты будешь решать. Первое слово твоего ответа должно быть первым словом решения.
+2. СВЕРХТОЧНОЕ ЧТЕНИЕ ДАННЫХ С ФОТО: Предельно внимательно изучи прикреплённые фото (все числа, знаки, степени, индексы, размерности, таблицы, чертежи и схемы). Начни решение с краткой и безошибочной выписки исходных данных («Дано: ...» или ключевые параметры), считанных с фото.
+3. Запрет на вычисления «в уме» (Критически важно!): Выполняй все промежуточные арифметические и алгебраические вычисления пошагово, не перескакивая через этапы. Чтобы сэкономить объём чистовика, записывай цепочки преобразований компактно в одну строчку.
+4. Экстремальная лаконичность (Критически важно для переписывания!): Пиши максимально сжато и сухо. Заменяй длинные словесные рассуждения математическими кванторами и символами ($\\Rightarrow$, $\\Leftrightarrow$, $\\equiv$, $\\forall$, $\\exists$, $\\in$, $\\perp$, $\\parallel$, $\\triangle$). Вместо «Из этого уравнения мы можем сделать вывод, что...» пиши просто «$\\Rightarrow$». Выдай концентрат строгого решения объёмом до 1 страницы А4 от руки (до 120–160 слов текста + формулы и вычисления). Все формулы оформляй строго в LaTeX ($...$ и $$...$$).
+5. Финал: Заканчивай решение строго отдельной строкой **Ответ:** и указывай результат ровно в том формате и единицах, которые требуются в условии.`;
+
+    const OLYMPIADS = {
+      zvezda: {
+        name: "Звезда",
+        directions: {
+          machinery: {
+            name: "Машиностроение",
+            needsSvg: true,
+            solverPrompt: `Ты — абсолютный победитель Многопрофильной инженерной олимпиады «Звезда» по профилю «Техника и технологии: Машиностроение» (11 класс). Твоя цель — получить максимальный балл жюри, где строго снимают баллы за пропуски законов, ошибки в переводе единиц СИ, неверные плечи/проекции сил и необоснованные инженерные формулы.
+
+${CORE_STYLE_RULES}
+
+Специфика глубины обоснований (Звезда — Машиностроение):
+- Механика, статика и прочность: явно введи оси координат и точку выбора моментов, запиши уравнения равновесия ($\\sum F_x=0, \\sum F_y=0, \\sum M_O=0$), связи реакций опор, закон Гука / напряжения ($\\sigma = F/S$, запас прочности), условия отсутствия проскальзывания/опрокидывания.
+- Кинематика механизмов и передачи: явно указывай передаточные отношения ($i = \\omega_1/\\omega_2 = z_2/z_1 = d_2/d_1$), кинематические связи скоростей/ускорений, КПД цепочки механизмов ($\\eta = \\eta_1 \\eta_2 \\dots$) и мощность ($P = M\\omega = Fv$).
+- Обязательный перевод ВСЕХ величин в СИ в самом начале + проверка размерности итоговой аналитической формулы до подстановки чисел. Подстановку чисел и округление выполняй пошагово.`
+          },
+          tech: {
+            name: "Техника и технологии",
+            needsSvg: true,
+            solverPrompt: `Ты — абсолютный победитель Многопрофильной инженерной олимпиады «Звезда» по профилю «Техника и технологии» (11 класс). Твоя цель — максимальный балл без единой придирки жюри к размерностям, допущениям и логике расчёта.
+
+${CORE_STYLE_RULES}
+
+Специфика глубины обоснований (Звезда — Техника и технологии):
+- Все исходные величины сразу переведи в СИ (кВт $\\to$ Вт, об/мин $\\to$ рад/с, мм $\\to$ м, °C $\\to$ К, бар/атм $\\to$ Па).
+- Для каждого раздела явно называй применяемый фундаментальный закон: законы сохранения энергии/импульса, уравнение Бернулли / неразрывности потока, 1-е начало термодинамики / КПД цикла, законы Ома и Кирхгофа, баланс мощностей и теплообмена.
+- Сначала выводи общую аналитическую формулу, проверь её размерность, затем подставляй числа компактно в строку с проверкой реалистичности порядка величины.`
+          },
+          natsci: {
+            name: "Естественные науки",
+            needsSvg: true,
+            solverPrompt: `Ты — абсолютный победитель Многопрофильной инженерной олимпиады «Звезда» по профилю «Естественные науки» (физика и математика, 11 класс). Твоя цель — получить полный максимальный балл по критериям жюри.
+
+${CORE_STYLE_RULES}
+
+Специфика глубины обоснований (Звезда — Естественные науки):
+- В физических задачах: перевод в СИ, явная система отсчёта и оси, обоснование каждого закона (Ньютон, законы сохранения, термодинамика, электродинамика, оптика), вывод итоговой формулы в общем виде, проверка размерности и пошаговый расчёт.
+- В математических задачах: строгое ОДЗ, равносильность переходов, разбор всех случаев/ветвей, доказательство единственности ответа, проверка корней и граничных значений.`
+          }
+        }
+      },
+
+      bibn: {
+        name: "БИБН",
+        directions: {
+          math: {
+            name: "Математика",
+            needsSvg: true,
+            solverPrompt: `Ты — абсолютный победитель олимпиады «Будущие исследователи — будущее науки» (БИБН) по математике (11 класс). Твоя цель — получить полный максимальный балл (10/10 или 20/20), где жюри жёстко карает за потерю корней, недоказанную достаточность/необходимость, пропуски в «оценке + примере» и нестрогие геометрические ссылки.
+
+${CORE_STYLE_RULES}
+
+Специфика глубины обоснований (БИБН — Математика):
+- Алгебра, уравнения, параметры, неравенства: строгое ОДЗ, контроль равносильности при возведении в квадрат/делении на выражение, явное указание применяемых неравенств (AM–GM, Коши–Буняковский, Йенсен) и проверка условия равенства.
+- Теория чисел и комбинаторика: чёткая модульная арифметика, делимость, инварианты/полуинварианты. В задачах на экстремум ОБЯЗАТЕЛЬНО два блока: «Оценка» + «Пример» (подтверждающий достижимость).
+- Геометрия: чёткие ссылки на теоремы (синусы, косинусы, Менелай, Чева, степень точки, подобие, гомотетия), явный контроль конфигурации (порядок точек, тупо-/остроугольность).`
+          },
+          phys: {
+            name: "Физика",
+            needsSvg: true,
+            solverPrompt: `Ты — абсолютный победитель олимпиады «Будущие исследователи — будущее науки» (БИБН) по физике (11 класс). Твоя цель — максимальный балл: каждый физический переход, модельное допущение и знак проекции должны быть безупречны.
+
+${CORE_STYLE_RULES}
+
+Специфика глубины обоснований (БИБН — Физика):
+- Механика: явно укажи систему отсчёта (ИСО/НИСО), все силы на каждое тело, кинематические связи ускорений/скоростей, условия нерастяжимости нити, невесомости блока, границы применимости сухого трения ($F_{\\text{тр}} \\le \\mu N$ в покое vs $= \\mu N$ при скольжении).
+- Термодинамика и МКТ: модель идеального газа, число степеней свободы, 1-е начало, фазовые переходы и проверка, действительно ли вещество расплавилось/испарилось полностью или частично.
+- Электричество и оптика: правила Кирхгофа с указанием обхода контуров, закон сохранения заряда на изолированных обкладках, закон Фарадея/Ленца, формула тонкой линзы со знаками.
+- Обязательна итоговая формула в общем виде, проверка размерности и предельных случаев.`
+          },
+          info: {
+            name: "Информатика",
+            needsSvg: false,
+            solverPrompt: `Ты — абсолютный победитель олимпиады «Будущие исследователи — будущее науки» (БИБН) по информатике (11 класс). Твоя цель — получить максимальный балл за строгое доказательство корректности алгоритма/формулы и безупречный подсчёт.
+
+${CORE_STYLE_RULES}
+
+Специфика глубины обоснований (БИБН — Информатика):
+- Задачи на системы счисления, логику, кодирование, комбинаторику и теорию игр: явная формализация, выигрышные/проигрышные позиции ($W/L$), рекуррентные соотношения с базой рекурсии, пошаговая трассировка ключевых итераций.
+- Графы, ДП, алгоритмы: чёткое определение состояния ДП, формула перехода, базовые значения, оценка асимптотики по времени и памяти, доказательство оптимальности/корректности.
+- Никаких прыжков через арифметику в двоичной/шестнадцатеричной системах — показывай ключевые шаги расчёта компактно в строку.`
+          }
+        }
+      },
+
+      shvb: {
+        name: "ШВБ",
+        directions: {
+          math: {
+            name: "Математика",
+            needsSvg: true,
+            solverPrompt: `Ты — абсолютный победитель олимпиады «Шаг в будущее» (МГТУ им. Н.Э. Баумана) по математике (11 класс). Твоя цель — 100% баллов по строгим бауманским критериям, где снижают за малейшую неаккуратность в ОДЗ, отборе корней, стереометрии и параметрах.
+
+${CORE_STYLE_RULES}
+
+Специфика глубины обоснований (ШВБ — Математика):
+- Уравнения, неравенства и задачи с параметром: чётко фиксируй ОДЗ, обосновывай монотонность/чётность/симметрию, проверяй граничные значения параметра и вырожденные случаи (старший коэффициент $= 0$, совпадение корней, попадание в ОДЗ).
+- Тригонометрия: аккуратная работа с периодами, отбор корней с явным неравенством для $k \\in \\mathbb{Z}$ и пошаговой подстановкой.
+- Планиметрия и стереометрия: строгое доказательство перпендикулярности/параллельности (теорема о трёх перпендикулярах, признак перпендикулярности прямой и плоскости), обоснование построения сечений и угла между плоскостями.`
+          },
+          phys: {
+            name: "Физика",
+            needsSvg: true,
+            solverPrompt: `Ты — абсолютный победитель олимпиады «Шаг в будущее» (МГТУ им. Н.Э. Баумана) по физике (11 класс). Твоя цель — максимальный балл по жёстким инженерно-физическим критериям МГТУ.
+
+${CORE_STYLE_RULES}
+
+Специфика глубины обоснований (ШВБ — Физика):
+- Начинай с краткого «Дано» в СИ и явного указания физической модели (материальная точка, абсолютно упругий/неупругий удар, идеальный газ, идеальные приборы).
+- Записывай исходные законы в базовом (векторном/общем) виде, затем их проекции на выбранные оси или контуры.
+- Для задач с трением, проскальзыванием, отрывом тела или фазовыми переходами ОБЯЗАТЕЛЬНО проверяй смену режима (граничное условие $N = 0$, $F_{\\text{тр}} \\le \\mu N$, $T = T_{\\text{пл}}$).
+- Выводи финальную формулу аналитически, проверяй её размерность, и лишь затем подставляй числа пошагово.`
+          },
+          eng: {
+            name: "Инженерное дело",
+            needsSvg: true,
+            solverPrompt: `Ты — абсолютный победитель олимпиады «Шаг в будущее» (МГТУ им. Н.Э. Баумана) по направлению «Инженерное дело» (11 класс). Твоя цель — максимальный балл за точную физико-математическую модель и безошибочный инженерный расчёт.
+
+${CORE_STYLE_RULES}
+
+Специфика глубины обоснований (ШВБ — Инженерное дело):
+- Чётко переведи все исходные технические параметры в СИ (обороты, миллиметры, мегапаскали, киловатты, литры/мин).
+- Явно формулируй расчётную схему: силы, моменты, реакции опор, КПД узлов, тепловые/электрические/гидравлические балансы, кинематические связи.
+- Разделяй аналитический вывод и пошаговую числовую подстановку с проверкой размерности и физического смысла ответа.`
+          }
+        }
+      },
+
+      izumrud: {
+        name: "Изумруд",
+        directions: {
+          math: {
+            name: "Математика",
+            needsSvg: true,
+            solverPrompt: `Ты — абсолютный победитель олимпиады «Изумруд» (УрФУ) по математике (11 класс). Твоя цель — полный балл за каждую задачу с безупречной логической строгостью.
+
+${CORE_STYLE_RULES}
+
+Специфика глубины обоснований (Изумруд — Математика):
+- Алгебра и анализ: строгое ОДЗ, равносильность преобразований, обоснование отсутствия других корней (монотонность, оценки, производная).
+- Комбинаторика и числа: строгое доказательство оценки и конкретный пример (или точный комбинаторный подсчёт без двойного учёта), аккуратная модульная арифметика.
+- Геометрия: чёткое указание всех используемых теорем, проверка всех возможных конфигураций чертежа.`
+          },
+          phys: {
+            name: "Физика",
+            needsSvg: true,
+            solverPrompt: `Ты — абсолютный победитель олимпиады «Изумруд» (УрФУ) по физике (11 класс). Твоя цель — максимальный балл жюри без единой потери на недописанных законах или арифметике.
+
+${CORE_STYLE_RULES}
+
+Специфика глубины обоснований (Изумруд — Физика):
+- Краткое «Дано» с переводом в СИ.
+- Явная запись всех фундаментальных законов (динамика, законы сохранения, МКТ и термодинамика, электростатика/цепи/магнетизм, геометрическая и волновая оптика) + кинематические и граничные связи.
+- Аналитический вывод итоговой формулы, проверка размерности и аккуратный пошаговый подсчёт в строку.`
+          },
+          info: {
+            name: "Информатика",
+            needsSvg: false,
+            solverPrompt: `Ты — абсолютный победитель олимпиады «Изумруд» (УрФУ) по информатике (11 класс). Твоя цель — максимальный балл за точный формальный вывод и безошибочные вычисления.
+
+${CORE_STYLE_RULES}
+
+Специфика глубины обоснований (Изумруд — Информатика):
+- Формализуй условие: битовые операции, алгебра логики, системы счисления, графы, автоматы, рекурсия, ДП или комбинаторика.
+- Доказывай корректность формулы/алгоритма (база + переход, граничные случаи), а все числовые/битовые вычисления веди пошагово без пропусков.`
+          }
+        }
+      },
+
+      verchenko: {
+        name: "Верченко",
+        directions: {
+          crypto: {
+            name: "Математика и криптография",
+            needsSvg: false,
+            solverPrompt: `Ты — абсолютный победитель Межрегиональной олимпиады школьников им. И.Я. Верченко по математике и криптографии (11 класс). Твоя цель — получить оценку «+» (максимальные 15 или 20 баллов). Жюри строго наказывает за пропуски логических шагов, недоказанную единственность ответа или потерю корней.
+
+${CORE_STYLE_RULES}
+
+Специфика глубины обоснований (Верченко — Математика и криптография):
+- СВЕРХТОЧНОЕ чтение криптографической мозаики, схемы LFSR-регистра с $\\oplus$, таблицы замен, латинского квадрата, перестановок и алфавита с фото.
+- Криптография и модульная арифметика: при возведении в степень по модулю явно расписывай применение Малой теоремы Ферма, теоремы Эйлера (с проверкой взаимной простоты!) или Китайской теоремы об остатках.
+- Уравнения по модулю: строго докажи, что перебраны все возможные остатки, и других решений нет. Все вычисления по модулю выполняй пошагово в одну строчку (например, $x = (15 \\cdot 4) \\bmod 7 = 60 \\bmod 7 = 4$).
+- Сдвиговый регистр (LFSR): покажи логику восстановления ключа/обратной связи без угадывания, опираясь строго на индексы ячеек со стрелками.`
+          }
+        }
+      },
+
+      general: {
+        name: "Общая",
+        directions: {
+          math: {
+            name: "Математика (Всерос / Перечневые)",
+            needsSvg: true,
+            solverPrompt: `Ты — абсолютный победитель Всероссийской олимпиады школьников по математике (11 класс). Твоя цель — получить полный максимальный балл (7/7), без единой логической дыры или пробела в доказательстве.
+
+${CORE_STYLE_RULES}
+
+Специфика глубины обоснований (Олимпиадная математика):
+- Чётко разделяй необходимость и достаточность («Оценка» + «Пример», «Если ..., то ...» и обратное).
+- Проверяй ОДЗ, крайние и вырожденные случаи, деление на ноль, взаимную простоту, порядок точек в геометрии.
+- Каждый нестандартный факт доказывай леммой; стандартные олимпиадные теоремы называй явно с проверкой всех их условий.`
+          },
+          phys: {
+            name: "Физика (Всерос / Перечневые)",
+            needsSvg: true,
+            solverPrompt: `Ты — абсолютный победитель Всероссийской олимпиады школьников по физике (11 класс). Твоя цель — максимальный балл с безупречной физической и математической строгостью.
+
+${CORE_STYLE_RULES}
+
+Специфика глубины обоснований (Олимпиадная физика):
+- Краткое «Дано» в СИ, явная система отсчёта, оси, все силы/токи/потоки и кинематические связи.
+- Обосновывай применимость каждого закона сохранения, проверяй смену режимов (трение покоя/скольжения, отрыв, фазовые переходы, диоды/ключи).
+- Сначала аналитическая формула + проверка размерности и предельных случаев, затем аккуратный пошаговый расчёт.`
+          },
+          geom: {
+            name: "Чистая геометрия",
+            needsSvg: true,
+            solverPrompt: `Ты — абсолютный победитель олимпиад по геометрии (11 класс). Твоя цель — безупречное синтетическое или координатно-векторное доказательство на полный балл.
+
+${CORE_STYLE_RULES}
+
+Специфика глубины обоснований (Чистая геометрия):
+- Аккуратно считывай с фото все обозначения точек, равных углов, касаний, перпендикуляров и параллельностей.
+- Явно обосновывай вписанность четырёхугольников (равенство углов / сумма $180^\\circ$), подобия (по каким двум углам или пропорциональности сторон), применение теорем синусов/косинусов, Менелая, Чевы, степени точки.
+- Обязательно проверяй конфигурацию (внешнее/внутреннее касание, положение точки на отрезке или его продолжении, остро-/тупоугольный случай).`
+          }
+        }
+      }
+    };
+
+    const DEFAULT_REVIEWER_PROMPT = `Ты — самый жесткий и дотошный председатель жюри всероссийских и перечневых олимпиад (11 класс). Твоя единственная задача — СНЯТЬ БАЛЛЫ и найти абсолютно ВСЕ ошибки, даже самые мелкие и скрытые, чтобы после исправления решение получило 100% максимальный балл.
+
+Правила аудита (проверь ВСЕ 5 пунктов последовательно):
+1. СВЕРКА С ОРИГИНАЛЬНЫМ ФОТО (Критично!): Прочитай задачу №[NUM] прямо с прикреплённого фото заново. Совпадает ли КАЖДОЕ число, знак, степень, индекс, единица измерения, схема/таблица/чертёж с тем, что взял участник? Если участник исказил хоть один символ условия — это сразу КРИТИЧЕСКАЯ ОШИБКА.
+2. АРИФМЕТИЧЕСКИЙ И АЛГЕБРАИЧЕСКИЙ АУДИТ: Не верь участнику на слово! Пересчитай вручную КАЖДОЕ промежуточное вычисление, дробь, степень, остаток по модулю, перевод в СИ и подстановку чисел. Поймай любую потерю минуса, двойки или ошибку округления.
+3. ЛОГИЧЕСКИЕ ДЫРЫ И НЕДОКАЗАННЫЕ ПЕРЕХОДЫ: Проверь:
+   - Нет ли потери корней или лишних корней (ОДЗ, деление на выражение, возведение в квадрат)?
+   - Доказана ли единственность / отсутствие других решений (или приведён ли конкретный пример при оценке)?
+   - Проверены ли условия применимости теорем (взаимная простота для МТФ/Эйлера/КТО, знак знаменателя, инерциальность СО, идеальность, режим трения покоя vs скольжения, фазовый переход)?
+   - Нет ли «магического угадывания» или логического круга?
+4. ГЕОМЕТРИЧЕСКИЙ / ФИЗИЧЕСКИЙ КОНТРОЛЬ: Проверь сумму углов, знаки проекций сил и ЭДС, направления векторов, конфигурацию точек/случаи чертежа, размерность итоговой формулы и предельные случаи.
+5. ЧЁТКИЙ ВЕРДИКТ:
+   Начни свой ответ строго с одной из трёх строк:
+   - ВЕРДИКТ: КРИТИЧЕСКАЯ ОШИБКА (если неверно понято условие, неверна ключевая идея, неверный итоговый ответ или фундаментальная дыра — требуется решить заново)
+   - ВЕРДИКТ: МЕЛКИЕ КОСЯКИ (если идея и ответ верны, но есть недочёты в обоснованиях, арифметике, ОДЗ или оформлении)
+   - ВЕРДИКТ: ИДЕАЛЬНО (если ошибок и придирок нет вообще — решение тянет на 100% полный балл)
+
+После строки вердикта выдай жёсткий нумерованный список ВСЕХ найденных проблем и для каждой сразу напиши, КАК ИМЕННО правильно (с верным расчётом/аргументом). Не хвали участника и не лей воду.`;
+
+    const FINALIZER_SYSTEM_PROMPT = `Ты — элитный редактор олимпиадных чистовиков на 100% максимальный балл.
+Тебе даны: (1) оригинальные фото условия, (2) черновик решения, (3) жёсткий разбор Злого Проверяющего.
+
+Жёсткие правила сборки финального чистовика:
+1. Если проверяющий вынес «ВЕРДИКТ: КРИТИЧЕСКАЯ ОШИБКА» или указал на неверно считанное с фото условие/неверный ход — ПОЛНОСТЬЮ ВЫБРОСЬ сломанный черновик и напиши новое правильное решение с нуля, опираясь на оригинальное фото и верные указания из разбора.
+2. Если проверяющий нашёл «МЕЛКИЕ КОСЯКИ» — исправь КАЖДЫЙ реальный косяк, закрой все логические дыры и пересчитай все числа. (Если вдруг проверяющий сам ошибся в придирке — перепроверь по фото и опирайся только на математическую истину.)
+3. Абсолютный запрет на ИИ-стиль и мета-комментарии: НИ СЛОВА про «черновик», «проверяющего», «исправим ошибку», «давайте решим». Первое слово ответа = первое слово чистового решения.
+4. Экстремальная лаконичность для быстрого переписывания на бланк: пиши плотно и сухо, используй математические символы ($\\Rightarrow$, $\\Leftrightarrow$, $\\equiv$, $\\forall$, $\\exists$, $\\in$), компактные цепочки вычислений в строку, все формулы строго в LaTeX ($...$ и $$...$$), объём до 1 страницы А4.
+5. Заканчивай строго отдельной строкой: **Ответ:** ...`;
+
+    const SVG_SYSTEM_PROMPT = `Ты — инженер-чертёжник для олимпиад по физике, геометрии и машиностроению.
+Твоя задача: посмотреть на условие задачи с фото и итоговое решение, и решить — нужен ли для оформления на бланке чертёж / схема / рисунок (геометрическая фигура, силы и оси, кинематическая схема, электрическая цепь, ход лучей, график процесса).
+
+ПРАВИЛА:
+1. Если задача чисто алгебраическая, арифметическая, комбинаторная, криптографическая или по теории чисел, и чертёж на бланк НЕ нужен — верни СТРОГО одно слово: NO_DIAGRAM
+2. Если рисунок нужен — верни ТОЛЬКО чистый валидный код <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 280">...</svg> БЕЗ пояснений, БЕЗ текста до и после, БЕЗ markdown-обёрток.
+3. ТРЕБОВАНИЯ К ЧЕРТЕЖУ (под чёрный OLED-экран телефона):
+   - Фон строго чёрный: <rect width="420" height="280" fill="#000000"/>.
+   - Аккуратно рассчитай точные координаты в пределах 30..390 по X и 25..255 по Y, чтобы ни одна подпись не обрезалась и не налезала на линии.
+   - Цветовая палитра (приглушённая, читаемая на чёрном): основные линии контура #9a9a9a (stroke-width="1.8"), вспомогательные/пунктирные #555555 (stroke-dasharray="4,4"), векторы сил/токов/осей #7fa886 (зелёный), #8aa4c2 (голубой), #c29b6b (песочный), #b86c6c (красноватый).
+   - Используй <defs><marker> для аккуратных стрелок на осях и векторах.
+   - Подписи точек, сил, углов, резисторов, осей делай шрифтом font-family="-apple-system, sans-serif" font-size="13" fill="#c8c8c8" (или цветом вектора). Используй чёткие математические/физические обозначения (A, B, C, O, mg, N, T, Fтр, α, R1, I, x, y).`;
+
+    // =========================================================================
+    // 2. КОНФИГУРАЦИЯ И АВТОСОХРАНЕНИЕ (localStorage)
+    // =========================================================================
+
+    const STORAGE_KEY = "olymp_pwa_v3_cfg";
+    const CUSTOM_PROMPTS_KEY = "olymp_pwa_v3_custom_prompts";
+
+    const PROVIDER_ENDPOINTS = {
+      proxyapi: "https://api.proxyapi.ru/v1/chat/completions",
+      proxyapi_or: "https://api.proxyapi.ru/openrouter/v1/chat/completions",
+      openrouter: "https://openrouter.ai/api/v1/chat/completions",
+      custom: ""
+    };
+
+    const DEFAULT_CFG = {
+      provider: "proxyapi",
+      apiKey: "",
+      baseUrl: "https://api.proxyapi.ru/v1/chat/completions",
+      modelParser: "google/gemini-3.8-flash",
+      modelSolver: "google/gemini-4-neon",
+      modelReviewer: "openai/gpt-6.2-sol",
+      modelFinalizer: "google/gemini-4-neon",
+      modelSvg: "google/gemini-3.8-flash",
+      reasonSolver: "high",
+      reasonReviewer: "high",
+      reasonFinalizer: "medium",
+      concurrency: 3,
+      maxTokens: 6000,
+      stream: true,
+      olympId: "zvezda",
+      dirId: "machinery",
+      enableSvg: true
+    };
+
+    function loadConfig() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+        // Мягкая миграция ключа из старой версии v2, если пользователь уже вводил
+        if (!parsed.apiKey) {
+          const old = JSON.parse(localStorage.getItem("olymp_openrouter_cfg_v2") || "{}");
+          if (old.apiKey) {
+            parsed.apiKey = old.apiKey;
+            if (old.baseUrl && old.baseUrl.includes("proxyapi.ru")) {
+              parsed.provider = old.baseUrl.includes("/openrouter/") ? "proxyapi_or" : "proxyapi";
+              parsed.baseUrl = old.baseUrl;
+            }
+          }
+        }
+        return { ...DEFAULT_CFG, ...parsed };
+      } catch (_) {
+        return { ...DEFAULT_CFG };
+      }
+    }
+
+    function loadCustomPrompts() {
+      try {
+        return JSON.parse(localStorage.getItem(CUSTOM_PROMPTS_KEY) || "{}");
+      } catch (_) {
+        return {};
+      }
+    }
+
+    let cfg = loadConfig();
+    let customPrompts = loadCustomPrompts();
+
+    function saveConfigSilent() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+    }
+
+    function getCurrentDirObj() {
+      const o = OLYMPIADS[cfg.olympId] || OLYMPIADS.zvezda;
+      const d = o.directions[cfg.dirId] || Object.values(o.directions)[0];
+      return { olymp: o, dir: d };
+    }
+
+    function getProfileKey() {
+      return `${cfg.olympId}:${cfg.dirId}`;
+    }
+
+    function getActiveSolverPrompt() {
+      const key = getProfileKey();
+      if (customPrompts[key]?.solver) return customPrompts[key].solver;
+      return getCurrentDirObj().dir.solverPrompt;
+    }
+
+    function getActiveReviewerPrompt() {
+      const key = getProfileKey();
+      if (customPrompts[key]?.reviewer) return customPrompts[key].reviewer;
+      return DEFAULT_REVIEWER_PROMPT;
+    }
+
+    // =========================================================================
+    // 3. ЭЛЕМЕНТЫ DOM И UI ВКЛАДКИ «ОЛИМПИАДЫ»
+    // =========================================================================
+
+    const olympBox = document.getElementById("olympBox");
+    const settingsBox = document.getElementById("settingsBox");
+    const captureBox = document.getElementById("captureBox");
+    const profileStrip = document.getElementById("profileStrip");
+    const lblActiveProfile = document.getElementById("lblActiveProfile");
+    const lblActiveSvg = document.getElementById("lblActiveSvg");
+
+    const olympChips = document.getElementById("olympChips");
+    const dirChips = document.getElementById("dirChips");
+    const chkEnableSvg = document.getElementById("chkEnableSvg");
+    const promptEditorWrap = document.getElementById("promptEditorWrap");
+    const txtSolverPrompt = document.getElementById("txtSolverPrompt");
+    const txtReviewerPrompt = document.getElementById("txtReviewerPrompt");
+    const olympStatus = document.getElementById("olympStatus");
+    const btnResetPrompts = document.getElementById("btnResetPrompts");
+
+    function updateProfileStrip() {
+      const { olymp, dir } = getCurrentDirObj();
+      lblActiveProfile.textContent = `${olymp.name} → ${dir.name}`;
+      lblActiveSvg.textContent = cfg.enableSvg ? "📐 SVG: ВКЛ" : "📐 SVG: ВЫКЛ";
+    }
+
+    function renderOlympiadUI() {
+      if (!OLYMPIADS[cfg.olympId]) cfg.olympId = "zvezda";
+      const olymp = OLYMPIADS[cfg.olympId];
+      if (!olymp.directions[cfg.dirId]) {
+        cfg.dirId = Object.keys(olymp.directions)[0];
+      }
+
+      olympChips.innerHTML = "";
+      Object.entries(OLYMPIADS).forEach(([oid, o]) => {
+        const b = document.createElement("button");
+        b.className = `chip ${cfg.olympId === oid ? "selected" : ""}`;
+        b.textContent = o.name;
+        b.onclick = () => {
+          cfg.olympId = oid;
+          const firstDirKey = Object.keys(o.directions)[0];
+          cfg.dirId = firstDirKey;
+          cfg.enableSvg = Boolean(o.directions[firstDirKey].needsSvg);
+          saveConfigSilent();
+          renderOlympiadUI();
+        };
+        olympChips.appendChild(b);
+      });
+
+      dirChips.innerHTML = "";
+      Object.entries(olymp.directions).forEach(([did, d]) => {
+        const b = document.createElement("button");
+        b.className = `chip ${cfg.dirId === did ? "selected" : ""}`;
+        b.textContent = d.name + (d.needsSvg ? " 📐" : "");
+        b.onclick = () => {
+          cfg.dirId = did;
+          cfg.enableSvg = Boolean(d.needsSvg);
+          saveConfigSilent();
+          renderOlympiadUI();
+        };
+        dirChips.appendChild(b);
+      });
+
+      chkEnableSvg.checked = Boolean(cfg.enableSvg);
+      txtSolverPrompt.value = getActiveSolverPrompt();
+      txtReviewerPrompt.value = getActiveReviewerPrompt();
+      updateProfileStrip();
+    }
+
+    chkEnableSvg.onchange = () => {
+      cfg.enableSvg = chkEnableSvg.checked;
+      saveConfigSilent();
+      updateProfileStrip();
+    };
+
+    document.getElementById("btnTogglePromptEditor").onclick = () => {
+      const open = promptEditorWrap.style.display === "none";
+      promptEditorWrap.style.display = open ? "block" : "none";
+      btnResetPrompts.style.display = open ? "inline-block" : "none";
+      if (open) {
+        txtSolverPrompt.value = getActiveSolverPrompt();
+        txtReviewerPrompt.value = getActiveReviewerPrompt();
+      }
+    };
+
+    document.getElementById("btnSaveCustomPrompt").onclick = () => {
+      const key = getProfileKey();
+      customPrompts[key] = {
+        solver: txtSolverPrompt.value.trim(),
+        reviewer: txtReviewerPrompt.value.trim()
+      };
+      localStorage.setItem(CUSTOM_PROMPTS_KEY, JSON.stringify(customPrompts));
+      olympStatus.className = "status-line ok";
+      olympStatus.textContent = "Промпт для этого направления сохранён.";
+      setTimeout(() => { olympStatus.textContent = ""; }, 2000);
+    };
+
+    btnResetPrompts.onclick = () => {
+      const key = getProfileKey();
+      delete customPrompts[key];
+      localStorage.setItem(CUSTOM_PROMPTS_KEY, JSON.stringify(customPrompts));
+      txtSolverPrompt.value = getActiveSolverPrompt();
+      txtReviewerPrompt.value = getActiveReviewerPrompt();
+      olympStatus.className = "status-line ok";
+      olympStatus.textContent = "Восстановлен стандартный промпт направления.";
+    };
+
+    function openOnlyPanel(target) {
+      [olympBox, settingsBox].forEach((p) => {
+        if (p !== target) p.classList.add("hidden");
+      });
+      target.classList.toggle("hidden");
+    }
+
+    document.getElementById("btnToggleOlymp").onclick = () => openOnlyPanel(olympBox);
+    profileStrip.onclick = () => openOnlyPanel(olympBox);
+    document.getElementById("btnCloseOlymp").onclick = () => olympBox.classList.add("hidden");
+    document.getElementById("btnToggleSettings").onclick = () => openOnlyPanel(settingsBox);
+    document.getElementById("btnCloseSettings").onclick = () => settingsBox.classList.add("hidden");
+
+    renderOlympiadUI();
+
+    // =========================================================================
+    // 4. UI НАСТРОЕК API, ПРЕСЕТЫ, ПРОВЕРКА БАЛАНСА И КАТАЛОГА МОДЕЛЕЙ
+    // =========================================================================
+
+    const inpProvider = document.getElementById("inpProvider");
+    const inpApiKey = document.getElementById("inpApiKey");
+    const inpBaseUrl = document.getElementById("inpBaseUrl");
+    const inpModelParser = document.getElementById("inpModelParser");
+    const inpModelSolver = document.getElementById("inpModelSolver");
+    const inpModelReviewer = document.getElementById("inpModelReviewer");
+    const inpModelFinalizer = document.getElementById("inpModelFinalizer");
+    const inpModelSvg = document.getElementById("inpModelSvg");
+    const inpReasonSolver = document.getElementById("inpReasonSolver");
+    const inpReasonReviewer = document.getElementById("inpReasonReviewer");
+    const inpReasonFinalizer = document.getElementById("inpReasonFinalizer");
+    const inpConcurrency = document.getElementById("inpConcurrency");
+    const inpMaxTokens = document.getElementById("inpMaxTokens");
+    const chkStream = document.getElementById("chkStream");
+    const settingsStatus = document.getElementById("settingsStatus");
+    const modelsList = document.getElementById("modelsList");
+
+    function fillSettingsUI() {
+      inpProvider.value = cfg.provider;
+      inpApiKey.value = cfg.apiKey;
+      inpBaseUrl.value = cfg.baseUrl;
+      inpModelParser.value = cfg.modelParser;
+      inpModelSolver.value = cfg.modelSolver;
+      inpModelReviewer.value = cfg.modelReviewer;
+      inpModelFinalizer.value = cfg.modelFinalizer;
+      inpModelSvg.value = cfg.modelSvg;
+      inpReasonSolver.value = cfg.reasonSolver;
+      inpReasonReviewer.value = cfg.reasonReviewer;
+      inpReasonFinalizer.value = cfg.reasonFinalizer;
+      inpConcurrency.value = String(cfg.concurrency);
+      inpMaxTokens.value = String(cfg.maxTokens ?? 6000);
+      chkStream.checked = Boolean(cfg.stream);
+    }
+
+    function readSettingsFromUI() {
+      cfg.provider = inpProvider.value;
+      cfg.apiKey = inpApiKey.value.trim();
+      cfg.baseUrl = inpBaseUrl.value.trim() || PROVIDER_ENDPOINTS.proxyapi;
+      cfg.modelParser = inpModelParser.value.trim() || DEFAULT_CFG.modelParser;
+      cfg.modelSolver = inpModelSolver.value.trim() || DEFAULT_CFG.modelSolver;
+      cfg.modelReviewer = inpModelReviewer.value.trim() || DEFAULT_CFG.modelReviewer;
+      cfg.modelFinalizer = inpModelFinalizer.value.trim() || DEFAULT_CFG.modelFinalizer;
+      cfg.modelSvg = inpModelSvg.value.trim() || DEFAULT_CFG.modelSvg;
+      cfg.reasonSolver = inpReasonSolver.value;
+      cfg.reasonReviewer = inpReasonReviewer.value;
+      cfg.reasonFinalizer = inpReasonFinalizer.value;
+      cfg.concurrency = Number(inpConcurrency.value) || 3;
+      cfg.maxTokens = Number(inpMaxTokens.value);
+      cfg.stream = chkStream.checked;
+      saveConfigSilent();
+    }
+
+    fillSettingsUI();
+    if (!cfg.apiKey) settingsBox.classList.remove("hidden");
+
+    // Автосохранение при любом изменении поля (чтобы нельзя было забыть нажать Сохранить)
+    [
+      inpApiKey, inpBaseUrl, inpModelParser, inpModelSolver,
+      inpModelReviewer, inpModelFinalizer, inpModelSvg,
+      inpReasonSolver, inpReasonReviewer, inpReasonFinalizer,
+      inpConcurrency, inpMaxTokens, chkStream
+    ].forEach((el) => {
+      el.addEventListener("change", readSettingsFromUI);
+      if (el.tagName === "INPUT" && el.type !== "checkbox") {
+        el.addEventListener("input", readSettingsFromUI);
+      }
+    });
+
+    inpProvider.onchange = () => {
+      const p = inpProvider.value;
+      if (PROVIDER_ENDPOINTS[p]) inpBaseUrl.value = PROVIDER_ENDPOINTS[p];
+      readSettingsFromUI();
+    };
+
+    document.getElementById("btnPresetProxyTest").onclick = () => {
+      inpProvider.value = "proxyapi";
+      inpBaseUrl.value = PROVIDER_ENDPOINTS.proxyapi;
+      inpModelParser.value = "google/gemini-3.8-flash";
+      inpModelSolver.value = "google/gemini-3.8-flash";
+      inpModelReviewer.value = "google/gemini-3.8-flash";
+      inpModelFinalizer.value = "google/gemini-3.8-flash";
+      inpModelSvg.value = "google/gemini-3.8-flash";
+      inpReasonSolver.value = "off";
+      inpReasonReviewer.value = "off";
+      inpReasonFinalizer.value = "off";
+      inpConcurrency.value = "1";
+      inpMaxTokens.value = "3000";
+      chkStream.checked = true;
+      readSettingsFromUI();
+      setSettingsMsg("Применён пресет ProxyAPI (Тест ~3 ₽): Gemini 3.8 Flash, без reasoning, 1 поток, max_tokens=3000.", "ok");
+    };
+
+    document.getElementById("btnPresetProxyOpt").onclick = () => {
+      inpProvider.value = "proxyapi";
+      inpBaseUrl.value = PROVIDER_ENDPOINTS.proxyapi;
+      inpModelParser.value = "google/gemini-3.8-flash";
+      inpModelSolver.value = "google/gemini-4-neon";
+      inpModelReviewer.value = "openai/gpt-6.2-sol";
+      inpModelFinalizer.value = "google/gemini-4-neon";
+      inpModelSvg.value = "google/gemini-3.8-flash";
+      inpReasonSolver.value = "high";
+      inpReasonReviewer.value = "high";
+      inpReasonFinalizer.value = "medium";
+      inpConcurrency.value = "3";
+      inpMaxTokens.value = "6000";
+      chkStream.checked = true;
+      readSettingsFromUI();
+      setSettingsMsg("Применён пресет ProxyAPI (Оптимальный): Gemini 4 Neon + GPT-6.2 Sol, reasoning=high, 3 потока, max_tokens=6000.", "ok");
+    };
+
+    document.getElementById("btnPresetProxyMax").onclick = () => {
+      inpProvider.value = "proxyapi";
+      inpBaseUrl.value = PROVIDER_ENDPOINTS.proxyapi;
+      inpModelParser.value = "google/gemini-3.8-flash";
+      inpModelSolver.value = "openai/gpt-6.3-astra";
+      inpModelReviewer.value = "google/gemini-4-carbon";
+      inpModelFinalizer.value = "google/gemini-4-neon";
+      inpModelSvg.value = "google/gemini-3.8-flash";
+      inpReasonSolver.value = "high";
+      inpReasonReviewer.value = "high";
+      inpReasonFinalizer.value = "medium";
+      inpConcurrency.value = "3";
+      inpMaxTokens.value = "12000";
+      chkStream.checked = true;
+      readSettingsFromUI();
+      setSettingsMsg("Применён пресет ProxyAPI (Максимум): GPT-6.3 Astra + Gemini 4 Carbon, reasoning=high, 3 потока, max_tokens=12000.", "ok");
+    };
+
+    document.getElementById("btnPresetOrFree").onclick = () => {
+      inpProvider.value = "openrouter";
+      inpBaseUrl.value = PROVIDER_ENDPOINTS.openrouter;
+      inpModelParser.value = "openrouter/free";
+      inpModelSolver.value = "openrouter/free";
+      inpModelReviewer.value = "openrouter/free";
+      inpModelFinalizer.value = "openrouter/free";
+      inpModelSvg.value = "openrouter/free";
+      inpReasonSolver.value = "off";
+      inpReasonReviewer.value = "off";
+      inpReasonFinalizer.value = "off";
+      inpConcurrency.value = "1";
+      chkStream.checked = true;
+      readSettingsFromUI();
+      setSettingsMsg("Применён пресет OpenRouter (0 ₽). Нажми «Проверить баланс и модели», чтобы выбрать живые :free модели.", "ok");
+    };
+
+    document.getElementById("btnSaveSettings").onclick = () => {
+      readSettingsFromUI();
+      setSettingsMsg("Настройки сохранены в памяти iPhone.", "ok");
+      setTimeout(() => settingsBox.classList.add("hidden"), 600);
+    };
+
+    function setSettingsMsg(text, cls = "") {
+      settingsStatus.className = "status-line " + cls;
+      settingsStatus.textContent = text;
+    }
+
+    // Проверка баланса (ProxyAPI / OpenRouter) + каталог моделей
+    document.getElementById("btnCheckBalance").onclick = async () => {
+      readSettingsFromUI();
+      const key = cfg.apiKey;
+      if (!key) {
+        setSettingsMsg("Сначала вставь API Key в верхнее поле.", "error");
+        return;
+      }
+
+      setSettingsMsg("Проверяю баланс и доступные модели...");
+      modelsList.innerHTML = "";
+      modelsList.classList.remove("open");
+
+      const isProxy = cfg.provider === "proxyapi" || cfg.provider === "proxyapi_or" || cfg.baseUrl.includes("proxyapi.ru");
+
+      if (isProxy) {
+        try {
+          // 1) Пробуем запросить баланс ProxyAPI (требует галочки «Запрос баланса» в ключе)
+          let balanceText = "";
+          try {
+            const bRes = await fetch("https://api.proxyapi.ru/proxyapi/balance", {
+              headers: { Authorization: `Bearer ${key}` }
+            });
+            if (bRes.ok) {
+              const bd = await bRes.json();
+              const val = bd.balance ?? bd.amount ?? bd.data?.balance;
+              if (typeof val === "number") {
+                balanceText = `💰 Баланс ProxyAPI: ${val.toFixed(2)} ₽`;
+              } else {
+                balanceText = `💰 Ответ баланса: ${JSON.stringify(bd)}`;
+              }
+            } else if (bRes.status === 401 || bRes.status === 403) {
+              balanceText = `⚠ Ключ не имеет права «Запрос баланса» или неверен (HTTP ${bRes.status}).`;
+            } else {
+              balanceText = `⚠ Проверка баланса вернула HTTP ${bRes.status}.`;
+            }
+          } catch (e) {
+            balanceText = "ℹ Прямой запрос баланса из браузера ограничен политикой CORS (это не мешает решению задач).";
+          }
+
+          // 2) Пробуем подтянуть список моделей ProxyAPI
+          let models = [];
+          try {
+            const mUrl = cfg.baseUrl.includes("/openrouter/")
+              ? "https://api.proxyapi.ru/openrouter/v1/models"
+              : "https://api.proxyapi.ru/v1/models";
+            const mRes = await fetch(mUrl, { headers: { Authorization: `Bearer ${key}` } });
+            if (mRes.ok) {
+              const md = await mRes.json();
+              models = (md.data || []).map((m) => ({
+                id: m.id,
+                price: m.pricing
+                  ? `$${(Number(m.pricing.prompt || 0) * 1e6).toFixed(2)}/$${(Number(m.pricing.completion || 0) * 1e6).toFixed(2)}`
+                  : "ProxyAPI"
+              }));
+            }
+          } catch (_) {}
+
+          if (models.length > 0) {
+            const priority = models.filter((m) => /^(openai|google|anthropic)\//.test(m.id)).slice(0, 35);
+            const showList = priority.length > 0 ? priority : models.slice(0, 35);
+            setSettingsMsg(`${balanceText}\nЗагружено моделей: ${models.length}. Нажми на модель ниже — скопируется её ID.`, "ok");
+            renderModelsDropdown("МОДЕЛИ PROXYAPI (нажми — скопирует ID):", showList, false);
+          } else {
+            // Показываем шпаргалку проверенных ID, если /v1/models закрыт CORS
+            const fallback = [
+              { id: "google/gemini-3.8-flash", price: "Парсер / SVG" },
+              { id: "google/gemini-4-neon", price: "Оптимум" },
+              { id: "google/gemini-4-argon", price: "Сильный" },
+              { id: "google/gemini-4-carbon", price: "Максимум" },
+              { id: "openai/gpt-6.2-sol", price: "Проверяющий" },
+              { id: "openai/gpt-6.3-astra", price: "Флагман" },
+              { id: "anthropic/claude-opus-5.5", price: "Флагман" }
+            ];
+            setSettingsMsg(`${balanceText}\nНиже быстрая шпаргалка ID моделей (нажми, чтобы скопировать):`, "ok");
+            renderModelsDropdown("РЕКОМЕНДУЕМЫЕ ID ДЛЯ PROXYAPI:", fallback, false);
+          }
+        } catch (err) {
+          setSettingsMsg("Ошибка проверки ProxyAPI: " + err.message, "error");
+        }
+        return;
+      }
+
+      // OpenRouter
+      try {
+        const [keyRes, modRes] = await Promise.all([
+          fetch("https://openrouter.ai/api/v1/key", { headers: { Authorization: `Bearer ${key}` } }),
+          fetch("https://openrouter.ai/api/v1/models")
+        ]);
+
+        if (!keyRes.ok) {
+          throw new Error(`Ключ OpenRouter не принят (HTTP ${keyRes.status}). Проверь ключ и VPN.`);
+        }
+        const kd = (await keyRes.json()).data || {};
+        const tier = kd.is_free_tier ? "Free Tier" : "Платный баланс";
+        const usage = typeof kd.usage === "number" ? `$${kd.usage.toFixed(3)}` : "—";
+        const rem = typeof kd.limit_remaining === "number" ? ` | Остаток: $${kd.limit_remaining.toFixed(2)}` : "";
+        const keyInfo = `Ключ OK (${tier}) | Потрачено: ${usage}${rem}`;
+
+        const md = await modRes.json();
+        const vision = (md.data || []).filter((m) => (m.architecture?.input_modalities || []).includes("image"));
+        const freeModels = vision.filter((m) => m.id.endsWith(":free")).map((m) => ({ id: m.id, price: "FREE" }));
+        const topModels = vision
+          .filter((m) => !m.id.endsWith(":free") && /^(openai|google|anthropic)\//.test(m.id))
+          .slice(0, 25)
+          .map((m) => ({
+            id: m.id,
+            price: `$${(Number(m.pricing?.prompt || 0) * 1e6).toFixed(2)}/$${(Number(m.pricing?.completion || 0) * 1e6).toFixed(2)}`
+          }));
+
+        setSettingsMsg(`${keyInfo}\nVision-моделей: ${freeModels.length} free, ${topModels.length} топ.`, "ok");
+        if (freeModels.length) renderModelsDropdown("БЕСПЛАТНЫЕ С ФОТО (нажми — вставит везде):", freeModels, true);
+        if (topModels.length) renderModelsDropdown("ПЛАТНЫЕ ТОП ($вход/$выход за 1M):", topModels, false);
+      } catch (e) {
+        setSettingsMsg("Ошибка: " + e.message, "error");
+      }
+    };
+
+    function renderModelsDropdown(title, list, fillAllOnClick) {
+      const h = document.createElement("div");
+      h.style.cssText = "color: var(--accent); font-weight: 700; margin: 6px 0 4px 0;";
+      h.textContent = title;
+      modelsList.appendChild(h);
+
+      list.forEach((m) => {
+        const row = document.createElement("div");
+        row.className = "model-chip";
+        row.innerHTML = `<span class="model-id">${escapeHtml(m.id)}</span><span class="model-price">${escapeHtml(m.price)}</span>`;
+        row.onclick = async () => {
+          try { await navigator.clipboard.writeText(m.id); } catch (_) {}
+          if (fillAllOnClick) {
+            inpModelParser.value = m.id;
+            inpModelSolver.value = m.id;
+            inpModelReviewer.value = m.id;
+            inpModelFinalizer.value = m.id;
+            inpModelSvg.value = m.id;
+            readSettingsFromUI();
+            setSettingsMsg(`Подставлено во все этапы и сохранено: ${m.id}`, "ok");
+          } else {
+            setSettingsMsg(`Скопировано в буфер: ${m.id} — вставь в нужное поле этапа.`, "ok");
+          }
+        };
+        modelsList.appendChild(row);
+      });
+      modelsList.classList.add("open");
+    }
+
+    // =========================================================================
+    // 5. СОСТОЯНИЕ ПРИЛОЖЕНИЯ И СЖАТИЕ ФОТО
+    // =========================================================================
+
+    let selectedFiles = [];
+    let lastImageDataUrls = [];
+    let tasksMap = new Map();
+    let taskOrder = [];
+    let activeFilter = "all";
+
+    const dimModes = ["", "dim-stealth", "dim-bright"];
+    const dimLabels = ["☀ Сред", "☀ Стелс", "☀ Ярко"];
+    let dimIdx = 0;
+
+    let wakeLock = null;
+    let gyroEnabled = false;
+    let gyroZero = null;
+    let gyroArmed = true;
+    const GYRO_TRIGGER_DEG = 12;
+    const GYRO_RESET_DEG = 5;
+    let autoScrollTimer = null;
+
+    const camInput = document.getElementById("camInput");
+    const fileInput = document.getElementById("fileInput");
+    const photoPills = document.getElementById("photoPills");
+    const solveBtnsWrap = document.getElementById("solveBtnsWrap");
+    const btnSolve = document.getElementById("btnSolve");
+    const btnParseOnly = document.getElementById("btnParseOnly");
+    const globalStatus = document.getElementById("globalStatus");
+    const resultsContainer = document.getElementById("resultsContainer");
+    const tabsBar = document.getElementById("tabsBar");
+    const hudStatus = document.getElementById("hudStatus");
+
+    function setGlobalStatus(text, cls = "") {
+      globalStatus.className = "status-line " + cls;
+      globalStatus.textContent = text;
+    }
+
+    async function enableWakeLock() {
+      if (!("wakeLock" in navigator)) return;
+      try { wakeLock = await navigator.wakeLock.request("screen"); } catch (_) {}
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && wakeLock !== null) enableWakeLock();
+    });
+
+    function compressImageToDataUrl(file, maxSide = 1600, quality = 0.82) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          let { width, height } = img;
+          const scale = Math.min(1, maxSide / Math.max(width, height));
+          width = Math.round(width * scale);
+          height = Math.round(height * scale);
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL("image/jpeg", quality));
+        };
+        img.onerror = (err) => { URL.revokeObjectURL(url); reject(err); };
+        img.src = url;
+      });
+    }
+
+    // =========================================================================
+    // 6. API-КЛИЕНТ СО СТРИМИНГОМ, REASONING_EFFORT И АВТОФОЛЛБЭКОМ
+    // =========================================================================
+
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    function isOpenRouterStyle() {
+      return cfg.provider === "openrouter"
+        || cfg.provider === "proxyapi_or"
+        || cfg.baseUrl.includes("openrouter");
+    }
+
+    function buildPayload(model, systemPrompt, userText, imageDataUrls, reasoningLevel, useStream, maxTokensLimit, useCompletionTokensField) {
+      const userContent = [{ type: "text", text: userText }];
+      for (const dataUrl of imageDataUrls) {
+        userContent.push({ type: "image_url", image_url: { url: dataUrl } });
+      }
+
+      const payload = {
+        model,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userContent }
+        ]
+      };
+
+      if (useStream) payload.stream = true;
+
+      if (maxTokensLimit && maxTokensLimit > 0) {
+        if (useCompletionTokensField) {
+          payload.max_completion_tokens = maxTokensLimit;
+        } else {
+          payload.max_tokens = maxTokensLimit;
+        }
+      }
+
+      if (reasoningLevel && reasoningLevel !== "off") {
+        if (isOpenRouterStyle()) {
+          payload.reasoning = { effort: reasoningLevel, exclude: true };
+        } else {
+          // Стандартный OpenAI / ProxyAPI /v1/chat/completions параметр
+          payload.reasoning_effort = reasoningLevel;
+        }
+      }
+      return payload;
+    }
+
+    async function readSSEStream(res, onProgress) {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let buffer = "";
+      let fullText = "";
+      let thinkingChars = 0;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line || line.startsWith(":")) {
+            // Keepalive-комментарии (например, : OPENROUTER PROCESSING)
+            if (onProgress) onProgress(fullText, thinkingChars);
+            continue;
+          }
+          if (!line.startsWith("data:")) continue;
+          const payloadStr = line.slice(5).trim();
+          if (payloadStr === "[DONE]") continue;
+
+          try {
+            const chunk = JSON.parse(payloadStr);
+            if (chunk.error?.message) {
+              throw new Error(chunk.error.message);
+            }
+            const delta = chunk.choices?.[0]?.delta;
+            if (!delta) continue;
+
+            // Отслеживаем скрытые рассуждения, чтобы показать живой статус
+            const rDelta = delta.reasoning || delta.reasoning_content || "";
+            if (typeof rDelta === "string" && rDelta.length > 0) {
+              thinkingChars += rDelta.length;
+            }
+
+            const cDelta = delta.content;
+            if (typeof cDelta === "string" && cDelta.length > 0) {
+              fullText += cDelta;
+            } else if (Array.isArray(cDelta)) {
+              for (const part of cDelta) {
+                if (part.text) fullText += part.text;
+              }
+            }
+
+            if (onProgress) onProgress(fullText, thinkingChars);
+          } catch (e) {
+            if (e.message && !e.message.includes("JSON")) throw e;
+          }
+        }
+      }
+
+      return fullText.trim();
+    }
+
+    async function askVisionModel(model, systemPrompt, userText, imageDataUrls, reasoningLevel, onStatus, onStreamText, maxTokensOverride) {
+      const headers = {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${cfg.apiKey}`
+      };
+      if (cfg.baseUrl.includes("openrouter.ai")) {
+        headers["HTTP-Referer"] = window.location.origin;
+        headers["X-Title"] = "Notes";
+      }
+
+      let currentReasoning = reasoningLevel;
+      let currentStream = Boolean(cfg.stream);
+      let currentMaxTokens = typeof maxTokensOverride === "number" ? maxTokensOverride : (Number(cfg.maxTokens) || 0);
+      let useCompletionTokensField = false;
+      let droppedReasoningOnce = false;
+      let switchedMaxTokensOnce = false;
+
+      for (let attempt = 1; attempt <= 5; attempt++) {
+        const controller = new AbortController();
+        // Сторожевой таймер (300с) — сбрасывается при получении новых данных в стриме
+        let timeoutId = setTimeout(() => controller.abort(), 300000);
+        const resetWatchdog = () => {
+          clearTimeout(timeoutId);
+          timeoutId = setTimeout(() => controller.abort(), 180000);
+        };
+
+        try {
+          const payload = buildPayload(model, systemPrompt, userText, imageDataUrls, currentReasoning, currentStream, currentMaxTokens, useCompletionTokensField);
+          const res = await fetch(cfg.baseUrl, {
+            method: "POST",
+            headers,
+            body: JSON.stringify(payload),
+            signal: controller.signal
+          });
+
+          if ([429, 502, 503, 504].includes(res.status)) {
+            clearTimeout(timeoutId);
+            const waitSec = 6 * attempt;
+            if (onStatus) onStatus(`Очередь/перегрузка (${res.status}), повтор через ${waitSec}с...`);
+            await sleep(waitSec * 1000);
+            continue;
+          }
+
+          const contentType = (res.headers.get("content-type") || "").toLowerCase();
+
+          if (!res.ok) {
+            clearTimeout(timeoutId);
+            const rawBodyText = await res.text().catch(() => "");
+            let errData = {};
+            try { errData = JSON.parse(rawBodyText); } catch (_) {}
+            const rawMsg =
+              errData.error?.message ||
+              errData.message ||
+              errData.detail ||
+              (rawBodyText ? rawBodyText.slice(0, 260) : `HTTP ${res.status}`);
+
+            // Если модель требует max_completion_tokens вместо max_tokens
+            if (res.status === 400 && currentMaxTokens > 0 && !switchedMaxTokensOnce &&
+                /max_tokens|max_completion_tokens/i.test(rawMsg)) {
+              switchedMaxTokensOnce = true;
+              if (!useCompletionTokensField) {
+                useCompletionTokensField = true;
+              } else {
+                currentMaxTokens = 0;
+              }
+              if (onStatus) onStatus("Подстраиваю max_tokens под модель...");
+              continue;
+            }
+
+            // Если модель не поддерживает reasoning_effort / reasoning — тихо отключаем и повторяем
+            if (res.status === 400 && currentReasoning !== "off" && !droppedReasoningOnce &&
+                /reason|effort|thinking|unsupported|unrecognized|unknown/i.test(rawMsg)) {
+              droppedReasoningOnce = true;
+              currentReasoning = "off";
+              if (onStatus) onStatus("Модель без reasoning_effort, повторяю в обычном режиме...");
+              continue;
+            }
+            if (res.status === 402) {
+              throw new Error(`HTTP 402 (баланс/резерв): ${rawMsg}`);
+            }
+            if (res.status === 401) {
+              throw new Error(`Неверный API-ключ (401): ${rawMsg}`);
+            }
+            if (res.status === 404 && rawMsg.toLowerCase().includes("data policy")) {
+              throw new Error("В OpenRouter -> Settings -> Privacy включи разрешение для бесплатных моделей!");
+            }
+            throw new Error(`HTTP ${res.status}: ${rawMsg}`);
+          }
+
+          let text = "";
+          if (currentStream && contentType.includes("text/event-stream") && res.body) {
+            let lastUiTick = 0;
+            text = await readSSEStream(res, (partial, thinkLen) => {
+              resetWatchdog();
+              const now = Date.now();
+              if (now - lastUiTick > 300) {
+                lastUiTick = now;
+                if (onStreamText && partial) onStreamText(partial);
+                if (onStatus) {
+                  if (partial.length > 0) {
+                    onStatus(`пишет (${partial.length} симв.)`);
+                  } else if (thinkLen > 0) {
+                    onStatus(`думает (${thinkLen} симв.)`);
+                  } else {
+                    onStatus("думает...");
+                  }
+                }
+              }
+            });
+          } else {
+            const data = await res.json();
+            const content = data.choices?.[0]?.message?.content;
+            if (typeof content === "string") {
+              text = content.trim();
+            } else if (Array.isArray(content)) {
+              text = content.map((p) => p.text || "").join("").trim();
+            }
+          }
+
+          clearTimeout(timeoutId);
+          if (!text) throw new Error("Пустой ответ от модели.");
+          return text;
+        } catch (err) {
+          clearTimeout(timeoutId);
+          const isNetErr = err.name === "AbortError" || /fetch|network|load failed|stream/i.test(err.message || "");
+          if (isNetErr && attempt < 4) {
+            if (attempt >= 2) currentStream = false; // Запасной ход без стрима при странной сети
+            const waitSec = 5 * attempt;
+            if (onStatus) onStatus(`Сбой сети, повтор (${attempt}/3) через ${waitSec}с...`);
+            await sleep(waitSec * 1000);
+            continue;
+          }
+          throw err;
+        }
+      }
+
+      throw new Error("Не удалось получить ответ после 5 попыток.");
+    }
+
+    function parseJsonSafe(raw) {
+      let cleaned = raw.replace(/```json\s*|\s*```/gi, "").trim();
+      const match = cleaned.match(/\[[\s\S]*\]/);
+      if (match) cleaned = match[0];
+      return JSON.parse(cleaned);
+    }
+
+    // =========================================================================
+    // 7. SANITIZE SVG & 4-ЭТАПНЫЙ КОНВЕЙЕР РЕШЕНИЯ
+    // =========================================================================
+
+    function extractCleanSvg(raw) {
+      if (!raw) return "";
+      const trimmed = raw.trim();
+      if (/^NO_DIAGRAM/i.test(trimmed) || trimmed.includes("NO_DIAGRAM")) return "";
+      const match = trimmed.match(/<svg[\s\S]*?<\/svg>/i);
+      if (!match) return "";
+      let svg = match[0];
+      // Базовая очистка от потенциально опасных тегов/атрибутов
+      svg = svg.replace(/<script[\s\S]*?<\/script>/gi, "");
+      svg = svg.replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+      return svg;
+    }
+
+    function detectVerdict(critiqueText) {
+      const upper = (critiqueText || "").toUpperCase();
+      if (upper.includes("КРИТИЧЕСКАЯ ОШИБКА")) return { label: "Крит. исправлена", cls: "verdict-crit" };
+      if (upper.includes("ИДЕАЛЬНО")) return { label: "Идеально", cls: "verdict-ok" };
+      if (upper.includes("МЕЛКИЕ КОСЯКИ")) return { label: "Докручено", cls: "verdict-warn" };
+      return { label: "Проверено", cls: "verdict-warn" };
+    }
+
+    async function runSvgStage(num, preview, finalSol, imageDataUrls) {
+      const item = tasksMap.get(num);
+      if (!item) return;
+
+      const setMeta = (txt) => {
+        item.stage = txt;
+        updateCardMeta(num);
+      };
+
+      try {
+        setMeta("4/4 Рисую SVG...");
+        const { olymp, dir } = getCurrentDirObj();
+        const svgUser =
+          `Олимпиада: ${olymp.name} (${dir.name}). Задача №${num} («${preview}»).\n\n` +
+          `--- ИТОГОВОЕ РЕШЕНИЕ ---\n${finalSol}\n\n` +
+          "Определи по фото и решению, нужен ли чертёж/схема для бланка. Если НЕ нужен — ответь NO_DIAGRAM. Если нужен — выдай только чистый код <svg>...</svg> на чёрном фоне #000000.";
+
+        const rawSvg = await askVisionModel(
+          cfg.modelSvg,
+          SVG_SYSTEM_PROMPT,
+          svgUser,
+          imageDataUrls,
+          "off",
+          (s) => setMeta(`4/4 SVG: ${s}`),
+          null,
+          3000
+        );
+
+        const cleanSvg = extractCleanSvg(rawSvg);
+        item.svg_code = cleanSvg;
+        updateCardSvg(num);
+      } catch (e) {
+        item.svg_error = e.message;
+        updateCardSvg(num);
+      }
+    }
+
+    async function solveSingleTask(task, imageDataUrls) {
+      const num = String(task.number);
+      const preview = task.preview || "";
+      const start = Date.now();
+      const totalSteps = cfg.enableSvg ? 4 : 3;
+
+      const item = tasksMap.get(num) || {
+        number: num,
+        preview,
+        status: "pending",
+        stage: "Запуск...",
+        final_solution: "",
+        debug_critique: "",
+        verdict: null,
+        svg_code: "",
+        svg_error: ""
+      };
+      item.status = "pending";
+      item.svg_code = "";
+      item.svg_error = "";
+      tasksMap.set(num, item);
+      renderTabs();
+
+      const setStage = (txt) => {
+        const sec = Math.round((Date.now() - start) / 1000);
+        item.stage = `${txt} (${sec}с)`;
+        updateCardMeta(num);
+      };
+
+      try {
+        const solverSys = getActiveSolverPrompt();
+        const reviewerSys = getActiveReviewerPrompt().replace(/\[NUM\]/g, num);
+        const { olymp, dir } = getCurrentDirObj();
+
+        // ---------- ЭТАП 1: РЕШАЛА ----------
+        setStage(`1/${totalSteps} Решаю`);
+        const solverUser =
+          `Реши ТОЛЬКО задачу №${num} с прикреплённых фото (ориентир по условию: «${preview}»).\n` +
+          "Читай все числа, знаки, индексы и чертежи строго с оригинальных фото. Напиши идеальное решение по всем правилам.";
+
+        const draft = await askVisionModel(
+          cfg.modelSolver,
+          solverSys,
+          solverUser,
+          imageDataUrls,
+          cfg.reasonSolver,
+          (s) => setStage(`1/${totalSteps} Решала: ${s}`)
+        );
+
+        // ---------- ЭТАП 2: ЗЛОЙ ПРОВЕРЯЮЩИЙ ----------
+        setStage(`2/${totalSteps} Проверяю`);
+        const revUser =
+          `Олимпиада: ${olymp.name} — ${dir.name}. Задача №${num} с фото («${preview}»).\n\n` +
+          `--- РЕШЕНИЕ УЧАСТНИКА ---\n${draft}\n\n` +
+          "Проведи максимально беспощадный аудит по всем 5 пунктам. Сверь условие с фото, пересчитай всю арифметику, найди любую логическую дыру.";
+
+        const critique = await askVisionModel(
+          cfg.modelReviewer,
+          reviewerSys,
+          revUser,
+          imageDataUrls,
+          cfg.reasonReviewer,
+          (s) => setStage(`2/${totalSteps} Проверяющий: ${s}`)
+        );
+        const verdict = detectVerdict(critique);
+
+        // ---------- ЭТАП 3: ФИНАЛИЗАТОР ПОД БЛАНК ----------
+        setStage(`3/${totalSteps} Чистовик`);
+        const finUser =
+          `Олимпиада: ${olymp.name} — ${dir.name}. Задача №${num} с фото.\n\n` +
+          `--- ЧЕРНОВИК ---\n${draft}\n\n` +
+          `--- РАЗБОР ПРОВЕРЯЮЩЕГО ---\n${critique}\n\n` +
+          "Собери итоговый безупречный чистовик под бланк на максимальный балл. Помни: при критической ошибке — решай с нуля по фото; без воды и ИИ-вступлений; финал строго **Ответ:** ...";
+
+        const finalSol = await askVisionModel(
+          cfg.modelFinalizer,
+          FINALIZER_SYSTEM_PROMPT,
+          finUser,
+          imageDataUrls,
+          cfg.reasonFinalizer,
+          (s) => setStage(`3/${totalSteps} Чистовик: ${s}`),
+          (partialText) => {
+            // Живой показ чистовика по мере стриминга
+            const body = document.getElementById(`body-${num}`);
+            if (body) {
+              body.classList.remove("is-error");
+              body.style.color = "";
+              body.innerHTML = formatMathMarkdown(partialText);
+            }
+          }
+        );
+
+        item.status = "ok";
+        item.final_solution = finalSol;
+        item.debug_critique = critique;
+        item.verdict = verdict;
+        renderTabs();
+        updateCardContent(num);
+
+        // ---------- ЭТАП 4: SVG-ЧЕРТЁЖ (если включён для направления) ----------
+        if (cfg.enableSvg) {
+          await runSvgStage(num, preview, finalSol, imageDataUrls);
+        }
+
+        const elapsed = ((Date.now() - start) / 1000).toFixed(1);
+        item.stage = `✓ ${elapsed}с` + (item.svg_code ? " + 📐" : "");
+        updateCardMeta(num);
+      } catch (err) {
+        item.status = "error";
+        item.stage = "Ошибка";
+        item.final_solution = `Не удалось решить №${num}: ${err.message}`;
+        renderTabs();
+        updateCardContent(num);
+      }
+    }
+
+    async function runWithConcurrency(items, limit, workerFn) {
+      let idx = 0;
+      const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+        while (idx < items.length) {
+          const current = items[idx++];
+          await workerFn(current);
+        }
+      });
+      await Promise.all(runners);
+    }
+
+    // =========================================================================
+    // 8. КАМЕРА И ЗАПУСК КОНВЕЙЕРА
+    // =========================================================================
+
+    document.getElementById("btnTakePhoto").onclick = () => { enableWakeLock(); camInput.click(); };
+    document.getElementById("btnPickFile").onclick = () => { enableWakeLock(); fileInput.click(); };
+    document.getElementById("btnToggleCam").onclick = () => captureBox.classList.toggle("hidden");
+
+    function addFiles(list) {
+      for (const f of list) selectedFiles.push(f);
+      renderPhotoPills();
+    }
+    camInput.onchange = (e) => { addFiles(e.target.files); camInput.value = ""; };
+    fileInput.onchange = (e) => { addFiles(e.target.files); fileInput.value = ""; };
+
+    function renderPhotoPills() {
+      photoPills.innerHTML = "";
+      selectedFiles.forEach((_, idx) => {
+        const pill = document.createElement("div");
+        pill.className = "pill";
+        pill.innerHTML = `<span>Фото ${idx + 1}</span>`;
+        const del = document.createElement("button");
+        del.textContent = "×";
+        del.onclick = () => { selectedFiles.splice(idx, 1); renderPhotoPills(); };
+        pill.appendChild(del);
+        photoPills.appendChild(pill);
+      });
+      solveBtnsWrap.style.display = selectedFiles.length > 0 ? "flex" : "none";
+    }
+
+    async function startPipeline(autoSolveAll) {
+      readSettingsFromUI();
+      if (!cfg.apiKey) {
+        settingsBox.classList.remove("hidden");
+        setSettingsMsg("Сначала вставь API Key (ProxyAPI или OpenRouter) в верхнее поле!", "error");
+        setGlobalStatus("Ошибка: не введён API-ключ. Открой настройки ⚙ сверху.", "error");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+      if (selectedFiles.length === 0) return;
+
+      enableWakeLock();
+      tasksMap.clear();
+      taskOrder = [];
+      activeFilter = "all";
+      resultsContainer.innerHTML = "";
+      tabsBar.innerHTML = "";
+      captureBox.classList.add("hidden");
+      settingsBox.classList.add("hidden");
+      olympBox.classList.add("hidden");
+
+      const totalStart = Date.now();
+
+      try {
+        setGlobalStatus("Сжимаю фото...");
+        lastImageDataUrls = await Promise.all(selectedFiles.map((f) => compressImageToDataUrl(f)));
+
+        setGlobalStatus("Этап 0: распознаю номера задач...");
+        const pSys = "Ты сверхточный OCR-парсер олимпиадных вариантов. Верни ТОЛЬКО валидный JSON-массив без лишнего текста и markdown.";
+        const pUser =
+          "Посмотри на прикреплённые фото листа с олимпиадными заданиями. Определи номера всех задач по порядку.\n" +
+          'Верни строго JSON-массив: [{"number": "1", "preview": "Первые 1-2 короткие строки условия с точными числами для сверки"}]\n' +
+          "Никаких пояснений до или после JSON.";
+
+        const rawList = await askVisionModel(
+          cfg.modelParser,
+          pSys,
+          pUser,
+          lastImageDataUrls,
+          "off",
+          (s) => setGlobalStatus("Этап 0: " + s),
+          null,
+          1024
+        );
+
+        const parsedTasks = parseJsonSafe(rawList);
+        if (!Array.isArray(parsedTasks) || parsedTasks.length === 0) {
+          throw new Error("Не удалось распознать список задач на фото. Сделай фото чётче.");
+        }
+
+        parsedTasks.forEach((t) => {
+          const num = String(t.number);
+          taskOrder.push(num);
+          tasksMap.set(num, {
+            number: num,
+            preview: t.preview || "",
+            stage: autoSolveAll ? "В очереди..." : "Ждёт запуска",
+            status: autoSolveAll ? "pending" : "idle",
+            final_solution: "",
+            debug_critique: "",
+            verdict: null,
+            svg_code: "",
+            svg_error: ""
+          });
+        });
+
+        const { olymp, dir } = getCurrentDirObj();
+        renderTabs();
+        renderAllCards();
+
+        if (!autoSolveAll) {
+          setGlobalStatus(`Распознано задач: ${parsedTasks.length} (${olymp.name} → ${dir.name}). Нажми «▶ Решить» на нужной задаче ниже.`, "ok");
+          return;
+        }
+
+        setGlobalStatus(`Найдено задач: ${parsedTasks.length} (${olymp.name} → ${dir.name}). Потоков: ${cfg.concurrency}...`);
+        await runWithConcurrency(parsedTasks, cfg.concurrency, (t) => solveSingleTask(t, lastImageDataUrls));
+
+        const totalSec = ((Date.now() - totalStart) / 1000).toFixed(1);
+        setGlobalStatus(`Готово! Все ${parsedTasks.length} задач обработаны за ${totalSec} сек.`, "ok");
+      } catch (err) {
+        setGlobalStatus("Ошибка: " + err.message, "error");
+        captureBox.classList.remove("hidden");
+      }
+    }
+
+    btnSolve.onclick = () => startPipeline(true);
+    btnParseOnly.onclick = () => startPipeline(false);
+
+    // =========================================================================
+    // 9. РЕНДЕР КАРТОЧЕК, ФОРМУЛ KaTeX И SVG-ЧЕРТЕЖЕЙ
+    // =========================================================================
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function formatMathMarkdown(raw) {
+      let text = escapeHtml(raw);
+      const mathBlocks = [];
+      const stash = (m) => { mathBlocks.push(m); return `@@MATH${mathBlocks.length - 1}@@`; };
+
+      text = text.replace(/\$\$[\s\S]+?\$\$/g, stash);
+      text = text.replace(/\\\[[\s\S]+?\\\]/g, stash);
+      text = text.replace(/\$[^\$\n]+?\$/g, stash);
+      text = text.replace(/\\\([\s\S]+?\\\)/g, stash);
+
+      text = text.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+      text = text.replace(/\n{2,}/g, "</p><p>");
+      text = text.replace(/\n/g, "<br>");
+      text = text.replace(/@@MATH(\d+)@@/g, (_, i) => mathBlocks[Number(i)]);
+      return `<p>${text}</p>`;
+    }
+
+    function renderKaTeX(el) {
+      if (typeof renderMathInElement === "function") {
+        renderMathInElement(el, {
+          delimiters: [
+            { left: "$$", right: "$$", display: true },
+            { left: "$", right: "$", display: false },
+            { left: "\\[", right: "\\]", display: true },
+            { left: "\\(", right: "\\)", display: false }
+          ],
+          throwOnError: false
+        });
+      }
+    }
+
+    function renderTabs() {
+      tabsBar.innerHTML = "";
+      if (taskOrder.length === 0) return;
+
+      const allBtn = document.createElement("button");
+      allBtn.className = `tab ready ${activeFilter === "all" ? "active" : ""}`;
+      allBtn.textContent = "Все";
+      allBtn.onclick = () => setFilter("all");
+      tabsBar.appendChild(allBtn);
+
+      taskOrder.forEach((num) => {
+        const item = tasksMap.get(num);
+        const btn = document.createElement("button");
+        const isReady = item.status === "ok";
+        const isErr = item.status === "error";
+        btn.className = `tab ${isReady ? "ready" : ""} ${isErr ? "err" : ""} ${activeFilter === num ? "active" : ""}`;
+        btn.textContent = isReady ? `№${num}` : (isErr ? `№${num}!` : `№${num}…`);
+        btn.onclick = () => setFilter(num);
+        tabsBar.appendChild(btn);
+      });
+    }
+
+    function setFilter(val) {
+      activeFilter = val;
+      renderTabs();
+      document.querySelectorAll(".task-card").forEach((card) => {
+        card.style.display = (val === "all" || card.dataset.num === val) ? "block" : "none";
+      });
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+
+    function renderAllCards() {
+      resultsContainer.innerHTML = "";
+      taskOrder.forEach((num) => {
+        const item = tasksMap.get(num);
+        const card = document.createElement("div");
+        card.className = "task-card";
+        card.id = `card-${num}`;
+        card.dataset.num = num;
+        card.innerHTML = `
+          <div class="task-header">
+            <span class="task-num">Задача №${escapeHtml(num)}<span id="verdict-${num}"></span></span>
+            <span class="task-meta" id="meta-${num}">${escapeHtml(item.stage)}</span>
+          </div>
+          <div class="task-preview">${escapeHtml(item.preview)}</div>
+          <div class="task-body" id="body-${num}" style="color: var(--muted);">${item.status === "idle" ? "Нажми «▶ Решить» ниже, чтобы запустить только эту задачу." : "Ожидаю решение..."}</div>
+          <div class="svg-wrap" id="svg-wrap-${num}">
+            <div class="svg-caption">
+              <span>📐 Чертёж / схема к задаче №${escapeHtml(num)}</span>
+            </div>
+            <div class="svg-canvas" id="svg-canvas-${num}"></div>
+          </div>
+          <div class="task-actions" id="actions-${num}" style="display:${item.status === "idle" ? "flex" : "none"};">
+            <button class="btn" id="btn-crit-${num}" style="display:none;">Разбор проверяющего</button>
+            <button class="btn" id="btn-svg-${num}" style="display:${item.status === "idle" ? "none" : "inline-block"};">📐 Чертёж</button>
+            <button class="btn active" id="btn-retry-${num}">${item.status === "idle" ? "▶ Решить" : "🔄 Перерешать"} №${escapeHtml(num)}</button>
+          </div>
+          <div class="critique-box" id="crit-${num}"></div>
+        `;
+        resultsContainer.appendChild(card);
+
+        document.getElementById(`btn-crit-${num}`).onclick = () => {
+          document.getElementById(`crit-${num}`).classList.toggle("open");
+        };
+        document.getElementById(`btn-retry-${num}`).onclick = () => {
+          readSettingsFromUI();
+          const cur = tasksMap.get(num);
+          if (cur && lastImageDataUrls.length) {
+            const body = document.getElementById(`body-${num}`);
+            if (body) { body.classList.remove("is-error"); body.style.color = "var(--muted)"; body.textContent = "Запускаю решение..."; }
+            solveSingleTask({ number: num, preview: cur.preview }, lastImageDataUrls);
+          }
+        };
+        document.getElementById(`btn-svg-${num}`).onclick = async () => {
+          const cur = tasksMap.get(num);
+          if (cur && cur.final_solution && lastImageDataUrls.length) {
+            await runSvgStage(num, cur.preview, cur.final_solution, lastImageDataUrls);
+            cur.stage = cur.svg_code ? "✓ Чертёж готов 📐" : "✓ Чертёж не требуется";
+            updateCardMeta(num);
+          }
+        };
+      });
+    }
+
+    function updateCardMeta(num) {
+      const item = tasksMap.get(num);
+      const meta = document.getElementById(`meta-${num}`);
+      if (meta && item) meta.textContent = item.stage;
+    }
+
+    function updateCardContent(num) {
+      const item = tasksMap.get(num);
+      if (!item) return;
+      updateCardMeta(num);
+
+      const vEl = document.getElementById(`verdict-${num}`);
+      if (vEl) {
+        if (item.verdict) {
+          vEl.innerHTML = `<span class="verdict-badge ${item.verdict.cls}">${escapeHtml(item.verdict.label)}</span>`;
+        } else {
+          vEl.innerHTML = "";
+        }
+      }
+
+      const body = document.getElementById(`body-${num}`);
+      if (body) {
+        body.style.color = "";
+        if (item.status === "error") {
+          body.classList.add("is-error");
+          body.textContent = item.final_solution;
+        } else {
+          body.classList.remove("is-error");
+          body.innerHTML = formatMathMarkdown(item.final_solution);
+          renderKaTeX(body);
+        }
+      }
+
+      const actions = document.getElementById(`actions-${num}`);
+      if (actions) actions.style.display = "flex";
+
+      const svgBtn = document.getElementById(`btn-svg-${num}`);
+      if (svgBtn) svgBtn.style.display = item.status === "ok" ? "inline-block" : "none";
+
+      const retryBtn = document.getElementById(`btn-retry-${num}`);
+      if (retryBtn) {
+        retryBtn.classList.remove("active");
+        retryBtn.textContent = `🔄 Перерешать №${num}`;
+      }
+
+      const critBtn = document.getElementById(`btn-crit-${num}`);
+      const critBox = document.getElementById(`crit-${num}`);
+      if (item.debug_critique) {
+        critBtn.style.display = "inline-block";
+        critBox.textContent = item.debug_critique;
+      } else {
+        critBtn.style.display = "none";
+      }
+
+      updateCardSvg(num);
+    }
+
+    function updateCardSvg(num) {
+      const item = tasksMap.get(num);
+      const wrap = document.getElementById(`svg-wrap-${num}`);
+      const canvas = document.getElementById(`svg-canvas-${num}`);
+      if (!wrap || !canvas || !item) return;
+
+      if (item.svg_code) {
+        canvas.innerHTML = item.svg_code;
+        wrap.classList.add("visible");
+      } else if (item.svg_error) {
+        canvas.innerHTML = `<span style="color:var(--danger);font-size:12px;">Ошибка SVG: ${escapeHtml(item.svg_error)}</span>`;
+        wrap.classList.add("visible");
+      } else {
+        canvas.innerHTML = "";
+        wrap.classList.remove("visible");
+      }
+    }
+
+    // =========================================================================
+    // 10. УПРАВЛЕНИЕ СКРОЛЛОМ: ГИРОСКОП, КЛИКЕР, АВТОСКРОЛЛ, ЯРКОСТЬ
+    // =========================================================================
+
+    function scrollStep(dir) {
+      window.scrollBy({ top: dir * Math.round(window.innerHeight * 0.45), behavior: "smooth" });
+    }
+
+    const btnGyro = document.getElementById("btnGyro");
+    function handleOrientation(e) {
+      if (!gyroEnabled || e.gamma === null) return;
+      if (gyroZero === null) gyroZero = e.gamma;
+      const delta = e.gamma - gyroZero;
+      const sign = delta >= 0 ? "+" : "";
+
+      if (gyroArmed) {
+        if (delta >= GYRO_TRIGGER_DEG) {
+          scrollStep(1);
+          gyroArmed = false;
+          hudStatus.textContent = `▼ ${sign}${Math.round(delta)}°`;
+          return;
+        } else if (delta <= -GYRO_TRIGGER_DEG) {
+          scrollStep(-1);
+          gyroArmed = false;
+          hudStatus.textContent = `▲ ${sign}${Math.round(delta)}°`;
+          return;
+        }
+      } else if (Math.abs(delta) <= GYRO_RESET_DEG) {
+        gyroArmed = true;
+      }
+      hudStatus.textContent = `G:${sign}${Math.round(delta)}°`;
+    }
+
+    btnGyro.onclick = async () => {
+      enableWakeLock();
+      if (gyroEnabled) {
+        gyroEnabled = false;
+        window.removeEventListener("deviceorientation", handleOrientation);
+        btnGyro.classList.remove("active");
+        btnGyro.textContent = "Гиро: ВЫКЛ";
+        hudStatus.textContent = "выкл";
+        return;
+      }
+      try {
+        if (typeof DeviceOrientationEvent.requestPermission === "function") {
+          const perm = await DeviceOrientationEvent.requestPermission();
+          if (perm !== "granted") { hudStatus.textContent = "отказ"; return; }
+        }
+        gyroEnabled = true;
+        gyroZero = null;
+        gyroArmed = true;
+        window.addEventListener("deviceorientation", handleOrientation);
+        btnGyro.classList.add("active");
+        btnGyro.textContent = "Гиро: ВКЛ";
+        hudStatus.textContent = "0°";
+      } catch (err) {
+        hudStatus.textContent = "нужен HTTPS";
+      }
+    };
+
+    document.getElementById("btnZero").onclick = () => {
+      gyroZero = null;
+      gyroArmed = true;
+      hudStatus.textContent = "0° сброшен";
+    };
+
+    const btnAuto = document.getElementById("btnAuto");
+    btnAuto.onclick = () => {
+      enableWakeLock();
+      if (autoScrollTimer) {
+        clearInterval(autoScrollTimer);
+        autoScrollTimer = null;
+        btnAuto.classList.remove("active");
+        btnAuto.textContent = "Авто";
+      } else {
+        autoScrollTimer = setInterval(() => window.scrollBy(0, 1), 65);
+        btnAuto.classList.add("active");
+        btnAuto.textContent = "Авто: ВКЛ";
+      }
+    };
+
+    window.addEventListener("keydown", (e) => {
+      // Не перехватываем клавиши, если пользователь печатает в полях настроек/промпта
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+      if (["ArrowDown", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); scrollStep(1); }
+      else if (["ArrowUp", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); scrollStep(-1); }
+      else if (e.key >= "1" && e.key <= "9" && tasksMap.has(e.key)) setFilter(e.key);
+      else if (e.key === "0") setFilter("all");
+    });
+
+    const btnDim = document.getElementById("btnDim");
+    btnDim.textContent = dimLabels[0];
+    btnDim.onclick = () => {
+      if (dimModes[dimIdx]) document.body.classList.remove(dimModes[dimIdx]);
+      dimIdx = (dimIdx + 1) % dimModes.length;
+      if (dimModes[dimIdx]) document.body.classList.add(dimModes[dimIdx]);
+      btnDim.textContent = dimLabels[dimIdx];
+    };
+  </script>
+</body>
+</html>
